@@ -1,4 +1,3 @@
-import { MOCK_AI_ANALYSIS } from '@/data/mockData'
 import { apiClient } from '@/lib/apiClient'
 import { env } from '@/lib/env'
 import type {
@@ -87,50 +86,117 @@ function mapBackendAnalysis(raw: BackendGeneratedProject): AIProjectAnalysisResp
 }
 
 function buildLocalFallbackAnalysis(payload: BusinessAnalysisRequest): AIProjectAnalysisResponse {
-  const lower = payload.description.toLowerCase()
-  if (lower.includes('cloth') || lower.includes('fashion') || lower.includes('whatsapp')) {
-    return {
-      ...MOCK_AI_ANALYSIS,
-      analysisId: `ai-${Date.now()}`,
-      originalRequest: payload.description,
-      businessType: 'Fashion & Retail SME',
-      identifiedProblem:
-        'Manual WhatsApp order handling limits customer reach and slows down catalogue browsing.',
-      primaryObjective:
-        'Launch an online storefront and structured social media funnel to increase online sales.',
-      projectTitle: 'Fashion Storefront & Social Commerce Setup',
-      projectOverview:
-        'Build an easy-to-browse digital catalogue connected to online ordering and supported by a 30-day social growth plan.',
-      recommendedServices: [
-        'E-commerce Development',
-        'Social Media Management',
-        'Digital Marketing',
-        'Copywriting',
-      ],
-      requiredSkills: ['React', 'E-commerce', 'Social Media Strategy', 'Content Creation'],
-      deliverables: [
-        'Mobile-friendly online clothing store',
-        'Categorised product catalogue with size/colour options',
-        'Online ordering & payment integration',
-        '30-day Instagram & TikTok launch strategy',
-      ],
-      budgetEstimate: {
-        ...MOCK_AI_ANALYSIS.budgetEstimate,
-        minimum: 380,
-        maximum: 720,
-        currency: payload.currency || 'USD',
-      },
-    }
+  const raw = payload.description.trim()
+  const lower = raw.toLowerCase()
+
+  let businessType = 'Growing Business'
+  let subject = 'your business'
+  if (/gas station|fuel|petrol|filling station|diesel|energy/.test(lower)) {
+    businessType = 'Fuel & Energy Retail'
+    subject = 'your gas station'
+  } else if (/bakery|pastry|cake|restaurant|food|kitchen|coffee/.test(lower)) {
+    businessType = 'Food & Hospitality'
+    subject = 'your food business'
+  } else if (/fashion|clothing|boutique|tailor|apparel/.test(lower)) {
+    businessType = 'Fashion & Retail'
+    subject = 'your fashion brand'
+  } else if (/salon|barber|hair|spa|beauty|skincare/.test(lower)) {
+    businessType = 'Beauty & Personal Care'
+    subject = 'your salon'
+  } else if (/clinic|pharmacy|hospital|health|medical/.test(lower)) {
+    businessType = 'Healthcare & Pharmacy'
+    subject = 'your healthcare practice'
+  } else if (/logistics|delivery|courier|transport|fleet/.test(lower)) {
+    businessType = 'Logistics & Transport'
+    subject = 'your logistics operation'
   }
 
+  const isRebrand = /rebrand|brand|logo|identity|signage|packaging|flyer|poster|design/.test(lower)
+  const isWeb = /website|web|online store|ecommerce|e-commerce|portal/.test(lower)
+  const isApp = /app|software|pos|inventory|system|booking|dashboard/.test(lower)
+  const isMarketing = /marketing|social|instagram|tiktok|facebook|ads|customers/.test(lower)
+
+  const services: string[] = []
+  const skills: string[] = []
+  const deliverables: string[] = []
+
+  if (isRebrand) {
+    services.push('Brand Identity Design')
+    skills.push('Brand Identity', 'Logo Design', 'Graphic Design')
+    deliverables.push('Logo suite, color palette & brand guidelines')
+    if (businessType === 'Fuel & Energy Retail') {
+      services.push('Signage & Environmental Graphics')
+      skills.push('Signage & Print Design', 'Uniform & Collateral Mockups')
+      deliverables.push('Forecourt canopy, pump & roadside signage mockups', 'Staff uniform & station collateral templates')
+    } else {
+      deliverables.push('Signage, packaging & social media brand kit')
+    }
+  }
+  if (isWeb) {
+    services.push('Website Development')
+    skills.push('React', 'Responsive Web Design', 'UI/UX Design')
+    deliverables.push('Mobile-first responsive website with inquiry / WhatsApp flow')
+  }
+  if (isApp) {
+    services.push('Web & Software Development')
+    skills.push('Full-Stack Development', 'Database Design', 'API Integration')
+    deliverables.push('Custom operational dashboard & staff walkthrough')
+  }
+  if (isMarketing) {
+    services.push('Social Media & Digital Marketing')
+    skills.push('Digital Marketing', 'Copywriting', 'Social Media Strategy')
+    deliverables.push('30-day promotional campaign & ad creatives')
+  }
+  if (!services.length) {
+    services.push('Brand Identity & Strategy', 'Website & Digital Presence')
+    skills.push('Graphic Design', 'Web Development', 'Digital Marketing')
+    deliverables.push(`Tailored project deliverables for ${subject}`, 'Launch-ready digital assets')
+  }
+
+  const projectTitle =
+    isRebrand && businessType === 'Fuel & Energy Retail'
+      ? 'Gas Station Rebrand, Signage & Visual Identity'
+      : isRebrand
+        ? `${businessType} Rebrand & Visual Identity Refresh`
+        : isWeb
+          ? `${businessType} Website & Digital Launch`
+          : `${businessType} Project Brief`
+
+  const milestones = deliverables.slice(0, 3).map((d, idx) => ({
+    id: `ms-local-${idx + 1}`,
+    title: `Milestone ${idx + 1}: ${d.split(' ').slice(0, 4).join(' ')}`,
+    description: d,
+    deliverables: [d],
+    estimatedDays: 7,
+  }))
+
   return {
-    ...MOCK_AI_ANALYSIS,
     analysisId: `ai-${Date.now()}`,
-    originalRequest: payload.description,
+    originalRequest: raw,
+    businessType,
+    identifiedProblem: `Need to execute: "${raw.slice(0, 140)}"`,
+    primaryObjective: `Deliver customer-ready results for ${subject}.`,
+    projectTitle,
+    projectOverview: `Tailored ${businessType.toLowerCase()} brief built around your goal: ${raw.slice(0, 180)}`,
+    recommendedServices: services,
+    requiredSkills: Array.from(new Set(skills)),
+    deliverables,
+    suggestedMilestones: milestones,
+    estimatedDuration: { minimumWeeks: 2, maximumWeeks: 4 },
     budgetEstimate: {
-      ...MOCK_AI_ANALYSIS.budgetEstimate,
+      minimum: 250,
+      maximum: 650,
       currency: payload.currency || 'USD',
+      confidence: 'medium',
+      isIndicative: true,
+      factors: ['Indicative range based on selected scope — adjust any digit freely.'],
     },
+    requiresClarification: true,
+    clarificationQuestions: [
+      'Do you have existing brand colors or a logo to update, or are we starting fresh?',
+      'What is your ideal timeline to launch?',
+    ],
+    assumptions: ['You can edit any service, skill, deliverable, or budget before publishing.'],
   }
 }
 
@@ -139,7 +205,7 @@ export const aiService = {
     payload: BusinessAnalysisRequest
   ): Promise<AIProjectAnalysisResponse> {
     if (env.useMockData) {
-      await delay(900)
+      await delay(500)
       return buildLocalFallbackAnalysis(payload)
     }
 
@@ -158,21 +224,15 @@ export const aiService = {
     payload: ClarificationSubmission
   ): Promise<AIProjectAnalysisResponse> {
     if (env.useMockData) {
-      await delay(650)
-      const answeredCount = Object.values(payload.answers).filter((v) => v.trim().length > 0).length
+      await delay(400)
       return {
-        ...MOCK_AI_ANALYSIS,
+        ...buildLocalFallbackAnalysis({
+          description: Object.values(payload.answers).join(' '),
+          country: 'Africa',
+        }),
         analysisId: payload.analysisId,
         requiresClarification: false,
         clarificationQuestions: [],
-        assumptions: [
-          ...MOCK_AI_ANALYSIS.assumptions,
-          `Updated using ${answeredCount} client clarification response(s).`,
-        ],
-        budgetEstimate: {
-          ...MOCK_AI_ANALYSIS.budgetEstimate,
-          confidence: 'high',
-        },
       }
     }
 
@@ -187,7 +247,10 @@ export const aiService = {
       return mapBackendAnalysis(data)
     } catch {
       return {
-        ...MOCK_AI_ANALYSIS,
+        ...buildLocalFallbackAnalysis({
+          description: Object.values(payload.answers).join(' '),
+          country: 'Africa',
+        }),
         analysisId: payload.analysisId,
         requiresClarification: false,
         clarificationQuestions: [],

@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     ai_service_url: str = "http://localhost:8001/v1"
     ai_service_timeout_seconds: int = 20
     ai_use_mock_fallback: bool = True
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
 
     paystack_secret_key: str = ""
     paystack_webhook_secret: str = ""
