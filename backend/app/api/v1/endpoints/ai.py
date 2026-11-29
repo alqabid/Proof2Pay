@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.permissions import get_current_user
+from app.core.permissions import get_current_user, get_optional_current_user
 from app.models.ai import AIRequest
 from app.models.project import Project
 from app.models.user import User
@@ -23,11 +23,11 @@ router = APIRouter(prefix="/ai", tags=["AI Business Intelligence"])
 @router.post("/analyze-business-request", response_model=AIAnalysisOut)
 async def analyze_business_request(
     payload: BusinessRequestIn,
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     result = await AIClientService.analyze_and_generate_project(
-        payload=payload, db=db, user_id=current_user.id
+        payload=payload, db=db, user_id=current_user.id if current_user else None
     )
     return AIAnalysisOut(**result.model_dump())
 
@@ -35,11 +35,11 @@ async def analyze_business_request(
 @router.post("/recommend-services", response_model=AIAnalysisOut)
 async def recommend_services(
     payload: BusinessRequestIn,
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     result = await AIClientService.analyze_and_generate_project(
-        payload=payload, db=db, user_id=current_user.id
+        payload=payload, db=db, user_id=current_user.id if current_user else None
     )
     return AIAnalysisOut(**result.model_dump())
 
@@ -47,18 +47,18 @@ async def recommend_services(
 @router.post("/generate-project", response_model=GeneratedProjectOut)
 async def generate_project(
     payload: BusinessRequestIn,
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     return await AIClientService.analyze_and_generate_project(
-        payload=payload, db=db, user_id=current_user.id
+        payload=payload, db=db, user_id=current_user.id if current_user else None
     )
 
 
 @router.post("/clarify-request", response_model=GeneratedProjectOut)
 async def clarify_request(
     payload: ClarificationIn,
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     original = db.get(AIRequest, payload.analysis_id)
@@ -72,7 +72,7 @@ async def clarify_request(
     enriched = await AIClientService.analyze_and_generate_project(
         payload=BusinessRequestIn(description=combined_text, country=payload.country),
         db=db,
-        user_id=current_user.id,
+        user_id=current_user.id if current_user else None,
     )
     enriched.project_ready = True
     enriched.missing_information = []
