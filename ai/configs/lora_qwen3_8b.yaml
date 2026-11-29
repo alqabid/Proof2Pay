@@ -1,0 +1,19 @@
+model:
+  base_model: "Qwen/Qwen2.5-7B-Instruct"  # Verify exact license & Qwen3/Gemma/Llama candidates before prod
+  max_seq_length: 2048
+  load_in_4bit: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj"]
+
+training:
+  output_dir: "./models/proof2pay-bi-lora-v1"
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-4
+  logging_steps: 10
+  save_strategy: "epoch"

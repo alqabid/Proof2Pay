@@ -1,0 +1,77 @@
+from datetime import date
+from typing import Literal
+from pydantic import BaseModel, Field
+
+
+class MilestoneCreateRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=180)
+    description: str = ""
+    due_date: date | None = None
+    order_index: int = 1
+
+
+class SubmissionCreateRequest(BaseModel):
+    milestone_id: str | None = None
+    summary: str = Field(min_length=10)
+    file_urls: list[str] = []
+
+
+class SubmissionReviewRequest(BaseModel):
+    decision: Literal["approved", "revision_requested"]
+    feedback: str = ""
+
+
+class CertificateOut(BaseModel):
+    id: str
+    proof_of_work_id: str
+    contributor_id: str
+    project_id: str
+    certificate_number: str
+    recipient_name: str
+    project_title: str
+    client_or_organisation: str
+    role_performed: str
+    skills_demonstrated: list[str]
+    deliverables: list[str]
+    issued_at: date
+    verification_hash: str
+
+    model_config = {"from_attributes": True}
+
+
+class ProofOfWorkOut(BaseModel):
+    id: str
+    contributor_id: str
+    project_id: str
+    project_title: str
+    client_or_organisation: str
+    role_performed: str
+    summary: str
+    skills_demonstrated: list[str]
+    deliverables: list[str]
+    completion_date: date
+    verification_status: str
+    client_feedback: str | None = None
+    certificate: CertificateOut | None = None
+
+    model_config = {"from_attributes": True}
+
+
+class PaymentInitializeRequest(BaseModel):
+    project_id: str
+    amount: float = Field(gt=0)
+    currency: str = "USD"
+    provider: Literal["paystack", "hubtel", "flutterwave"] = "paystack"
+    idempotency_key: str = Field(min_length=8, max_length=128)
+
+
+class PaymentOut(BaseModel):
+    id: str
+    project_id: str
+    provider: str
+    amount: float
+    currency: str
+    status: str
+    provider_reference: str | None = None
+
+    model_config = {"from_attributes": True}

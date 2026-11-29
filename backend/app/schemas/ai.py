@@ -1,0 +1,62 @@
+from typing import Literal
+from pydantic import BaseModel, Field
+
+
+class BusinessRequestIn(BaseModel):
+    description: str = Field(min_length=15, max_length=4000)
+    country: str = "Ghana"
+    currency: str | None = None
+    user_budget: float | None = Field(default=None, ge=0)
+
+
+class RecommendedServiceItem(BaseModel):
+    service: str
+    reason: str
+
+
+class BudgetEstimateOut(BaseModel):
+    minimum: float | None = None
+    maximum: float | None = None
+    currency: str
+    source_type: Literal[
+        "verified_market_data",
+        "indicative_estimate",
+        "user_provided_budget",
+        "unknown_pricing",
+    ]
+    confidence: Literal["high", "medium", "low", "insufficient_market_data"]
+    factors: list[str] = []
+
+
+class AIAnalysisOut(BaseModel):
+    analysis_id: str
+    original_request: str
+    business_type: str
+    identified_problem: str
+    business_objective: str
+    recommended_services: list[RecommendedServiceItem]
+    required_skills: list[str]
+    suggested_deliverables: list[str]
+    missing_information: list[str]
+    project_ready: bool
+
+
+class GeneratedProjectOut(AIAnalysisOut):
+    project_title: str
+    project_overview: str
+    estimated_duration_weeks_min: int
+    estimated_duration_weeks_max: int
+    budget_estimate: BudgetEstimateOut
+    clarification_questions: list[str]
+    assumptions: list[str]
+
+
+class ClarificationIn(BaseModel):
+    analysis_id: str
+    answers: dict[str, str]
+    country: str = "Ghana"
+
+
+class MatchContributorsRequest(BaseModel):
+    project_id: str
+    limit: int = Field(default=10, ge=1, le=50)

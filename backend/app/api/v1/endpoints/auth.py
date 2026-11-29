@@ -1,0 +1,294 @@
+import random
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    hash_password,
+    verify_password,
+)
+from app.models.skill import ContributorSkill, Skill
+from app.models.user import ClientProfile, ContributorProfile, User, UserSession
+from app.schemas.auth import (
+    GoogleAuthRequest,
+    LoginRequest,
+    RefreshTokenRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserOut,
+    WhatsAppSendCodeRequest,
+    WhatsAppVerifyCodeRequest,
+)
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+# In-memory WhatsApp OTP store (normalized_phone -> (code, expires_at))
+_WHATSAPP_OTPS: dict[str, tuple[str, datetime]] = {}
+
+
+def _user_out(user: User) -> UserOut:
+    cp = user.client_profile
+    return UserOut(
+        id=user.id,
+        full_name=user.full_name,
+        email=user.email,
+        role=user.role_name,
+        country=user.country,
+        city=user.city,
+        avatar_url=user.avatar_url,
+        whatsapp_number=user.whatsapp_number,
+        whatsapp_verified=user.whatsapp_verified,
+        email_verified=user.email_verified,
+        business_name=cp.business_name if cp else None,
+        display_as=cp.display_as if cp else "company",
+    )
+
+
+@router.post("/whatsapp/send-code")
+def send_whatsapp_verification_code(payload: WhatsAppSendCodeRequest):
+    phone = payload.whatsapp_number.strip()
+    code = f"{random.randint(100000, 999999)}"
+    _WHATSAPP_OTPS[phone] = (code, datetime.now(timezone.utc) + timedelta(minutes=10))
+    return {
+        "sent": True,
+        "channel": "whatsapp",
+        "whatsapp_number": phone,
+        "message": f"Verification code sent via WhatsApp to {phone}.",
+        "demo_code": code,
+    }
+
+
+@router.post("/whatsapp/verify-code")
+def verify_whatsapp_code(
+    payload: WhatsAppVerifyCodeRequest,
+    db: Session = Depends(get_db),
+):
+    phone = payload.whatsapp_number.strip()
+    entry = _WHATSAPP_OTPS.get(phone)
+    if not entry:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No WhatsApp verification code found for this number. Request a new code.",
+        )
+    expected_code, expires_at = entry
+    if datetime.now(timezone.utc) > expires_at:
+        _WHATSAPP_OTPS.pop(phone, None)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="WhatsApp verification code expired.",
+        )
+    if payload.code.strip() != expected_code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid WhatsApp verification code.",
+        )
+
+    _WHATSAPP_OTPS.pop(phone, None)
+    user = db.query(User).filter(User.whatsapp_number == phone).first()
+    if user:
+        user.whatsapp_verified = True
+        db.commit()
+
+    return {"verified": True, "channel": "whatsapp", "whatsapp_number": phone}
+
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+    if db.query(User).filter(User.email == payload.email).first():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        )
+
+    user = User(
+        full_name=payload.full_name,
+        email=payload.email,
+        hashed_password=hash_password(payload.password),
+        role_name=payload.role,
+        country=payload.country,
+        city=payload.city,
+        avatar_url=payload.avatar_url,
+        whatsapp_number=payload.whatsapp_number.strip() if payload.whatsapp_number else None,
+        whatsapp_verified=False,
+    )
+    db.add(user)
+    db.flush()
+
+    if payload.role == "client":
+        db.add(
+            ClientProfile(
+                user_id=user.id,
+                business_name=payload.business_name or (payload.full_name if payload.account_type == "individual" else f"{payload.full_name}'s Business"),
+                business_type=payload.account_type,
+                display_as=payload.display_as,
+            )
+        )
+    else:
+        fields = payload.offered_fields or ([payload.primary_field] if payload.primary_field else [])
+        contrib = ContributorProfile(
+            user_id=user.id,
+            primary_field=fields[0] if fields else payload.primary_field,
+            offered_fields=fields,
+            social_links=payload.social_links or {},
+            headline=" · ".join(fields[:3]) if fields else "",
+        )
+        db.add(contrib)
+        db.flush()
+        if payload.skills:
+            for name in payload.skills:
+                clean = name.strip()
+                if not clean:
+                    continue
+                skill = db.query(Skill).filter(Skill.name == clean).first()
+                if not skill:
+                    skill = Skill(name=clean)
+                    db.add(skill)
+                    db.flush()
+                db.add(ContributorSkill(contributor_id=contrib.id, skill_id=skill.id))
+
+    jti = uuid.uuid4().hex
+    settings = get_settings()
+    db.add(
+        UserSession(
+            user_id=user.id,
+            refresh_token_jti=jti,
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(days=settings.refresh_token_expire_days),
+        )
+    )
+    db.commit()
+    db.refresh(user)
+
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role_name),
+        refresh_token=create_refresh_token(user.id, user.role_name),
+        user=_user_out(user),
+    )
+
+
+@router.post("/google", response_model=TokenResponse)
+def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user:
+        user = User(
+            full_name=payload.full_name,
+            email=payload.email,
+            hashed_password=hash_password(uuid.uuid4().hex),
+            role_name=payload.role,
+            avatar_url=payload.avatar_url,
+            email_verified=True,
+        )
+        db.add(user)
+        db.flush()
+        if payload.role == "client":
+            db.add(ClientProfile(user_id=user.id, business_name=f"{payload.full_name}'s Business"))
+        else:
+            db.add(ContributorProfile(user_id=user.id))
+        db.commit()
+        db.refresh(user)
+
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role_name),
+        refresh_token=create_refresh_token(user.id, user.role_name),
+        user=_user_out(user),
+    )
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role_name),
+        refresh_token=create_refresh_token(user.id, user.role_name),
+        user=_user_out(user),
+    )
+
+
+@router.post("/google", response_model=TokenResponse)
+def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user:
+        user = User(
+            full_name=payload.full_name,
+            email=payload.email,
+            hashed_password=hash_password(uuid.uuid4().hex),
+            role_name=payload.role,
+            avatar_url=payload.avatar_url,
+            email_verified=True,
+        )
+        db.add(user)
+        db.flush()
+        if payload.role == "client":
+            db.add(ClientProfile(user_id=user.id, business_name=f"{payload.full_name}'s Business"))
+        else:
+            db.add(ContributorProfile(user_id=user.id))
+        db.commit()
+        db.refresh(user)
+
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role_name),
+        refresh_token=create_refresh_token(user.id, user.role_name),
+        user=_user_out(user),
+    )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    try:
+        claims = decode_token(payload.refresh_token)
+        if claims.get("type") != "refresh":
+            raise ValueError("Not a refresh token")
+        user_id = claims.get("sub")
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    user = db.get(User, user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role_name),
+        refresh_token=create_refresh_token(user.id, user.role_name),
+        user=_user_out(user),
+    )
+
+
+@router.post("/google", response_model=TokenResponse)
+def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user:
+        user = User(
+            full_name=payload.full_name,
+            email=payload.email,
+            hashed_password=hash_password(uuid.uuid4().hex),
+            role_name=payload.role,
+            avatar_url=payload.avatar_url,
+            email_verified=True,
+        )
+        db.add(user)
+        db.flush()
+        if payload.role == "client":
+            db.add(ClientProfile(user_id=user.id, business_name=f"{payload.full_name}'s Business"))
+        else:
+            db.add(ContributorProfile(user_id=user.id))
+        db.commit()
+        db.refresh(user)
+
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role_name),
+        refresh_token=create_refresh_token(user.id, user.role_name),
+        user=_user_out(user),
+    )
