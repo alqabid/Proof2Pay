@@ -170,14 +170,31 @@ function buildLocalFallbackAnalysis(payload: BusinessAnalysisRequest): AIProject
     estimatedDays: 7,
   }))
 
+  const serviceListStr = services.slice(0, 3).map((s) => s.toLowerCase()).join(', ')
+  const identifiedProblem =
+    isRebrand && businessType === 'Fuel & Energy Retail'
+      ? 'Outdated station branding and forecourt visuals reduce roadside visibility and weaken customer trust.'
+      : isRebrand
+        ? `Current visual identity for ${subject} lacks consistency and strong market differentiation.`
+        : isWeb || isApp
+          ? `Manual customer handling and limited digital infrastructure slow down growth for ${subject}.`
+          : `Inconsistent outreach and operational bottlenecks limit customer growth for ${subject}.`
+
+  const projectOverview =
+    isRebrand && businessType === 'Fuel & Energy Retail'
+      ? `Comprehensive ${businessType.toLowerCase()} rebranding engagement covering ${serviceListStr}. Built to replace dated visuals with a high-visibility brand system ready for canopy signage, fuel pumps, staff uniforms, and digital channels.`
+      : isRebrand
+        ? `End-to-end ${businessType.toLowerCase()} brand refresh focused on ${serviceListStr}, giving the business a cohesive, professional identity across print, signage, and digital touchpoints.`
+        : `Structured ${businessType.toLowerCase()} engagement delivering ${serviceListStr}, scoped around clear commercial milestones and measurable business impact.`
+
   return {
     analysisId: `ai-${Date.now()}`,
     originalRequest: raw,
     businessType,
-    identifiedProblem: `Need to execute: "${raw.slice(0, 140)}"`,
-    primaryObjective: `Deliver customer-ready results for ${subject}.`,
+    identifiedProblem,
+    primaryObjective: `Strengthen market positioning and customer conversion for ${subject}.`,
     projectTitle,
-    projectOverview: `Tailored ${businessType.toLowerCase()} brief built around your goal: ${raw.slice(0, 180)}`,
+    projectOverview,
     recommendedServices: services,
     requiredSkills: Array.from(new Set(skills)),
     deliverables,

@@ -121,6 +121,9 @@ class AIClientService:
             "You are Proof2Pay's AI Business Consultant for African SMEs across all 54 countries.\n"
             f"Country: {payload.country}\n"
             f"Business request: {payload.description}\n\n"
+            "Rewrite and structure the client's raw request into clear, professional business terminology "
+            "(do NOT copy the user's raw wording verbatim) so contributors searching for work immediately "
+            "understand the industry, scope, and commercial outcome.\n"
             "Return ONLY valid JSON with these exact keys:\n"
             "{\n"
             '  "business_type": string,\n'
@@ -337,14 +340,74 @@ class AIClientService:
             "What is your target launch timeline?"
         ]
 
+        service_list_str = ", ".join(s["service"].lower() for s in services[:3])
+        if is_rebrand and industry == "Fuel & Energy Retail":
+            problem = (
+                "Outdated station branding and forecourt visuals reduce roadside visibility "
+                "and weaken customer trust."
+            )
+            objective = (
+                "Modernize the station's visual identity, forecourt signage, and customer-facing "
+                "touchpoints to stand out and drive repeat footfall."
+            )
+            overview = (
+                f"Comprehensive {industry.lower()} rebranding engagement covering {service_list_str}. "
+                "The goal is to replace dated visuals with a cohesive, high-visibility brand system "
+                "ready for canopy signage, fuel pumps, staff uniforms, and digital channels."
+            )
+        elif is_rebrand:
+            problem = (
+                f"Current visual identity for {subject} lacks consistency and strong market differentiation."
+            )
+            objective = (
+                f"Establish a modern, recognizable brand system that builds immediate credibility for {subject}."
+            )
+            overview = (
+                f"End-to-end {industry.lower()} brand refresh focused on {service_list_str}. "
+                "Designed to give the business a unified, professional identity across print, "
+                "packaging, and digital customer touchpoints."
+            )
+        elif is_web or is_app:
+            problem = (
+                f"Manual customer handling and limited digital infrastructure slow down growth for {subject}."
+            )
+            objective = (
+                f"Launch a reliable digital platform that makes it effortless for customers to discover, "
+                f"order from, or engage with {subject}."
+            )
+            overview = (
+                f"Structured {industry.lower()} digital build delivering {service_list_str}. "
+                "Focused on mobile-first usability, clear conversion flows, and maintainable handover."
+            )
+        elif is_marketing:
+            problem = (
+                f"Inconsistent outreach and low online visibility limit new customer acquisition for {subject}."
+            )
+            objective = (
+                f"Build a repeatable promotional engine that drives qualified inquiries and repeat sales for {subject}."
+            )
+            overview = (
+                f"Targeted {industry.lower()} growth campaign combining {service_list_str} to expand "
+                "brand reach, engage local audiences, and convert interest into paying customers."
+            )
+        else:
+            problem = (
+                f"Operational and customer-facing gaps are holding back growth and market reach for {subject}."
+            )
+            objective = (
+                f"Execute a focused set of deliverables that strengthen positioning and revenue for {subject}."
+            )
+            overview = (
+                f"Structured {industry.lower()} engagement encompassing {service_list_str}. "
+                "Scoped around clear commercial milestones so contributors can deliver measurable business impact."
+            )
+
         return {
             "business_type": industry,
-            "identified_problem": f"Need to modernize and execute: \"{clean_snippet[:140]}\"",
-            "business_objective": f"Deliver measurable, customer-ready results for {subject}.",
+            "identified_problem": problem,
+            "business_objective": objective,
             "project_title": title,
-            "project_overview": (
-                f"Tailored {industry.lower()} brief built around your goal: {clean_snippet[:180]}"
-            ),
+            "project_overview": overview,
             "recommended_services": services,
             "required_skills": dedup_skills,
             "suggested_deliverables": dedup_deliverables,
