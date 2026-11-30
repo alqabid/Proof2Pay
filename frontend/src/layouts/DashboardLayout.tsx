@@ -167,17 +167,17 @@ export function DashboardLayout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               {user?.avatarUrl && (
                 <img
                   src={user.avatarUrl}
                   alt={user.fullName}
-                  className="h-9 w-9 rounded-full border border-forest-900/15 object-cover object-top"
+                  className="h-9 w-9 shrink-0 rounded-full border border-forest-900/15 object-cover object-top"
                 />
               )}
-              <div>
-                <p className="font-display text-sm font-semibold text-forest-900">{user?.fullName}</p>
-                <p className="text-xs text-forest-700/65">
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-semibold text-forest-900">{user?.fullName}</p>
+                <p className="truncate text-xs text-forest-700/65">
                   {user?.city}, {user?.country}
                 </p>
               </div>
@@ -200,7 +200,7 @@ export function DashboardLayout() {
             </button>
 
             {notifOpen && (
-              <div className="glass absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-2xl border border-forest-900/15 p-3 shadow-xl">
+              <div className="glass absolute right-0 top-12 z-50 w-[calc(100vw-2rem)] max-w-80 overflow-hidden rounded-2xl border border-forest-900/15 p-3 shadow-xl">
                 <div className="mb-2 flex items-center justify-between px-1">
                   <p className="font-display text-xs font-semibold uppercase tracking-wider text-forest-900">
                     Notifications
@@ -259,7 +259,7 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-6xl animate-fade-in">
             <Outlet />
           </div>

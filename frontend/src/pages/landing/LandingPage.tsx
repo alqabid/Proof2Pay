@@ -101,7 +101,7 @@ export function LandingPage() {
     <div className="text-forest-900">
       {/* ───────────────────────── 1. HERO ───────────────────────── */}
       <section className="px-3 pt-3 sm:px-5 sm:pt-4">
-        <div className="grain relative mx-auto flex min-h-[720px] max-w-[1380px] flex-col overflow-hidden rounded-[32px] bg-forest-900 sm:min-h-[780px]">
+        <div className="grain relative mx-auto flex min-h-[600px] max-w-[1380px] flex-col overflow-hidden rounded-[24px] bg-forest-900 sm:min-h-[780px] sm:rounded-[32px]">
           {HERO_SCENES.map((s, i) => (
             <div
               key={s.id}
@@ -113,7 +113,7 @@ export function LandingPage() {
           <div className="absolute inset-0 bg-gradient-to-r from-forest-950/90 via-forest-950/50 to-forest-950/5" />
           <div className="absolute inset-0 bg-gradient-to-t from-forest-950/85 via-transparent to-forest-950/40" />
 
-          <div className="h-32 shrink-0" />
+          <div className="h-24 shrink-0 sm:h-32" />
 
           <div className="relative z-10 mx-auto grid w-full max-w-[1260px] flex-1 items-center gap-10 px-6 sm:px-10 lg:grid-cols-[1.25fr_1fr]">
             <div key={current.id} className="max-w-2xl">

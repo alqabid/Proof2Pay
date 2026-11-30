@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, CheckCheck, MessageSquare, Search, Send } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CheckCheck, MessageSquare, Search, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import passportAbenaImg from '@/assets/passport-abena.jpg'
 import passportChidiImg from '@/assets/passport-chidi.jpg'
@@ -193,6 +193,7 @@ export function MessagesInbox() {
   })
 
   const [selectedId, setSelectedId] = useState<string>(() => conversations[0]?.id ?? '')
+  const [mobileShowThread, setMobileShowThread] = useState(false)
   const [search, setSearch] = useState('')
   const [draft, setDraft] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -257,6 +258,7 @@ export function MessagesInbox() {
 
   const handleSelect = (convId: string) => {
     setSelectedId(convId)
+    setMobileShowThread(true)
     setConversations((prev) =>
       prev.map((c) => (c.id === convId ? { ...c, unread: 0 } : c))
     )
@@ -309,9 +311,14 @@ export function MessagesInbox() {
         )}
       </div>
 
-      <div className="glass grid min-h-[580px] overflow-hidden rounded-[28px] lg:grid-cols-[320px_1fr]">
+      <div className="glass grid h-[calc(100dvh-13rem)] min-h-[480px] overflow-hidden rounded-[24px] sm:rounded-[28px] lg:h-[620px] lg:grid-cols-[320px_1fr]">
         {/* Conversation list */}
-        <div className="flex flex-col border-b border-forest-900/10 lg:border-b-0 lg:border-r">
+        <div
+          className={cn(
+            'min-h-0 flex-col border-b border-forest-900/10 lg:border-b-0 lg:border-r',
+            mobileShowThread ? 'hidden lg:flex' : 'flex'
+          )}
+        >
           <div className="border-b border-forest-900/10 p-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-700/50" />
@@ -380,33 +387,48 @@ export function MessagesInbox() {
 
         {/* Active chat thread */}
         {active ? (
-          <div className="flex flex-col">
+          <div
+            className={cn(
+              'min-h-0 min-w-0 flex-col',
+              mobileShowThread ? 'flex' : 'hidden lg:flex'
+            )}
+          >
             {/* Thread header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forest-900/10 px-5 py-4">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-2 border-b border-forest-900/10 px-3.5 py-3 sm:px-5 sm:py-4">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowThread(false)}
+                  aria-label="Back to conversations"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-forest-900/15 bg-white/80 text-forest-900 lg:hidden"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
                 <img
                   src={active.counterpartyAvatar}
                   alt={active.counterpartyName}
-                  className="h-11 w-11 rounded-full border border-forest-900/15 object-cover object-top"
+                  className="h-10 w-10 shrink-0 rounded-full border border-forest-900/15 object-cover object-top sm:h-11 sm:w-11"
                 />
-                <div>
-                  <p className="font-display text-sm font-semibold text-forest-900">
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-semibold text-forest-900">
                     {active.counterpartyName}
                   </p>
-                  <p className="text-xs text-forest-700/70">
+                  <p className="truncate text-[11px] text-forest-700/70 sm:text-xs">
                     {active.counterpartyRole} · {active.location}
                   </p>
                 </div>
               </div>
-              <Button variant="dark" size="sm" asChild>
+              <Button variant="dark" size="sm" className="shrink-0 px-3 sm:px-4" asChild>
                 <Link to={`/workspace/${active.projectId}`}>
-                  Open Workspace <ArrowUpRight className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Open Workspace</span>
+                  <span className="sm:hidden">Workspace</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </Button>
             </div>
 
             {/* Messages */}
-            <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-5">
+            <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5 sm:p-5">
               {active.messages.map((msg) => {
                 const isMe = msg.senderRole === 'me'
                 return (
@@ -435,14 +457,14 @@ export function MessagesInbox() {
             </div>
 
             {/* Quick replies + Composer */}
-            <div className="border-t border-forest-900/10 bg-white/40 p-4">
-              <div className="mb-3 flex flex-wrap gap-1.5">
+            <div className="border-t border-forest-900/10 bg-white/40 p-3 sm:p-4">
+              <div className="no-scrollbar mb-2.5 flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:mb-3 sm:flex-wrap">
                 {QUICK_REPLIES.map((qr) => (
                   <button
                     key={qr}
                     type="button"
                     onClick={() => handleSend(qr)}
-                    className="cursor-pointer rounded-full border border-forest-900/10 bg-white/75 px-3 py-1 text-[11px] font-medium text-forest-800 transition hover:border-forest-900/25 hover:bg-white"
+                    className="shrink-0 cursor-pointer rounded-full border border-forest-900/10 bg-white/75 px-3 py-1 text-[11px] font-medium text-forest-800 transition hover:border-forest-900/25 hover:bg-white"
                   >
                     {qr}
                   </button>
@@ -459,11 +481,11 @@ export function MessagesInbox() {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={`Message ${active.counterpartyName}...`}
-                  className="flex-1 bg-white/85"
+                  className="min-w-0 flex-1 bg-white/85"
                 />
-                <Button type="submit" variant="dark" disabled={!draft.trim()}>
+                <Button type="submit" variant="dark" className="shrink-0 px-3.5 sm:px-5" disabled={!draft.trim()}>
                   <Send className="h-4 w-4" />
-                  Send
+                  <span className="hidden sm:inline">Send</span>
                 </Button>
               </form>
             </div>
