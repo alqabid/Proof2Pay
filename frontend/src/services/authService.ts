@@ -5,11 +5,59 @@ import type { AuthResponse, LoginPayload, SignupPayload, User, UserRole } from '
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+interface BackendUserOut {
+  id: string
+  full_name: string
+  email: string
+  role: UserRole
+  country: string
+  city: string
+  avatar_url?: string | null
+  whatsapp_number?: string | null
+  whatsapp_verified?: boolean
+  email_verified: boolean
+  business_name?: string | null
+  display_as?: 'company' | 'personal'
+}
+
+interface BackendTokenResponse {
+  access_token: string
+  refresh_token?: string
+  token_type: string
+  user: BackendUserOut
+}
+
+function mapBackendAuth(raw: BackendTokenResponse): AuthResponse {
+  const u = raw.user
+  return {
+    accessToken: raw.access_token,
+    tokenType: raw.token_type || 'bearer',
+    user: {
+      id: u.id,
+      fullName: u.full_name,
+      email: u.email,
+      role: u.role,
+      country: u.country,
+      city: u.city,
+      avatarUrl: u.avatar_url || undefined,
+      whatsappNumber: u.whatsapp_number || undefined,
+      whatsappVerified: Boolean(u.whatsapp_verified),
+      emailVerified: Boolean(u.email_verified),
+      accountType: u.business_name ? 'company' : 'individual',
+      businessName: u.business_name || undefined,
+      displayAs: u.display_as || 'company',
+      createdAt: new Date().toISOString(),
+    },
+  }
+}
+
 export const authService = {
   async login(payload: LoginPayload): Promise<AuthResponse> {
     if (env.useMockData) {
       await delay(500)
-      const isContributor = payload.email.toLowerCase().includes('kojo') || payload.email.toLowerCase().includes('abena')
+      const isContributor =
+        payload.email.toLowerCase().includes('kojo') ||
+        payload.email.toLowerCase().includes('abena')
       const user: User = isContributor
         ? { ...MOCK_USERS.contributor, email: payload.email }
         : { ...MOCK_USERS.client, email: payload.email }
@@ -19,8 +67,8 @@ export const authService = {
         user,
       }
     }
-    const { data } = await apiClient.post<AuthResponse>('/auth/login', payload)
-    return data
+    const { data } = await apiClient.post<BackendTokenResponse>('/auth/login', payload)
+    return mapBackendAuth(data)
   },
 
   async signup(payload: SignupPayload): Promise<AuthResponse> {
@@ -48,11 +96,31 @@ export const authService = {
         user,
       }
     }
-    const { data } = await apiClient.post<AuthResponse>('/auth/signup', payload)
-    return data
+    const { data } = await apiClient.post<BackendTokenResponse>('/auth/register', {
+      full_name: payload.fullName,
+      email: payload.email,
+      password: payload.password,
+      role: payload.role,
+      country: payload.country,
+      city: payload.city,
+      avatar_url: payload.avatarUrl,
+      whatsapp_number: payload.whatsappNumber,
+      account_type: payload.accountType || 'individual',
+      display_as: payload.displayAs || 'company',
+      business_name: payload.businessName,
+      primary_field: payload.primaryField,
+      offered_fields: payload.offeredFields,
+      skills: payload.skills,
+      social_links: payload.socialLinks,
+    })
+    return mapBackendAuth(data)
   },
 
-  async loginWithGoogle(payload: { email: string; fullName: string; role?: UserRole }): Promise<AuthResponse> {
+  async loginWithGoogle(payload: {
+    email: string
+    fullName: string
+    role?: UserRole
+  }): Promise<AuthResponse> {
     if (env.useMockData) {
       await delay(450)
       const user: User = {
@@ -71,12 +139,12 @@ export const authService = {
         user,
       }
     }
-    const { data } = await apiClient.post<AuthResponse>('/auth/google', {
+    const { data } = await apiClient.post<BackendTokenResponse>('/auth/google', {
       email: payload.email,
       full_name: payload.fullName,
       role: payload.role ?? 'contributor',
     })
-    return data
+    return mapBackendAuth(data)
   },
 
   async switchDemoRole(role: UserRole): Promise<AuthResponse> {
@@ -118,7 +186,9 @@ export const authService = {
     return data
   },
 
-  async sendWhatsAppCode(whatsappNumber: string): Promise<{ sent: boolean; message: string; demoCode?: string }> {
+  async sendWhatsAppCode(
+    whatsappNumber: string
+  ): Promise<{ sent: boolean; message: string; demoCode?: string }> {
     if (env.useMockData) {
       await delay(450)
       const code = '482910'
@@ -135,7 +205,10 @@ export const authService = {
     return { sent: data.sent, message: data.message, demoCode: data.demo_code }
   },
 
-  async verifyWhatsAppCode(whatsappNumber: string, code: string): Promise<{ verified: boolean }> {
+  async verifyWhatsAppCode(
+    whatsappNumber: string,
+    code: string
+  ): Promise<{ verified: boolean }> {
     if (env.useMockData) {
       await delay(350)
       return { verified: code.trim().length >= 4 }

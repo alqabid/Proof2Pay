@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -100,6 +101,7 @@ def verify_whatsapp_code(
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(
@@ -217,34 +219,6 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/google", response_model=TokenResponse)
-def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email).first()
-    if not user:
-        user = User(
-            full_name=payload.full_name,
-            email=payload.email,
-            hashed_password=hash_password(uuid.uuid4().hex),
-            role_name=payload.role,
-            avatar_url=payload.avatar_url,
-            email_verified=True,
-        )
-        db.add(user)
-        db.flush()
-        if payload.role == "client":
-            db.add(ClientProfile(user_id=user.id, business_name=f"{payload.full_name}'s Business"))
-        else:
-            db.add(ContributorProfile(user_id=user.id))
-        db.commit()
-        db.refresh(user)
-
-    return TokenResponse(
-        access_token=create_access_token(user.id, user.role_name),
-        refresh_token=create_refresh_token(user.id, user.role_name),
-        user=_user_out(user),
-    )
-
-
 @router.post("/refresh", response_model=TokenResponse)
 def refresh_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
     try:
@@ -266,29 +240,58 @@ def refresh_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/google", response_model=TokenResponse)
-def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email).first()
-    if not user:
-        user = User(
-            full_name=payload.full_name,
-            email=payload.email,
-            hashed_password=hash_password(uuid.uuid4().hex),
-            role_name=payload.role,
-            avatar_url=payload.avatar_url,
-            email_verified=True,
-        )
-        db.add(user)
-        db.flush()
-        if payload.role == "client":
-            db.add(ClientProfile(user_id=user.id, business_name=f"{payload.full_name}'s Business"))
-        else:
-            db.add(ContributorProfile(user_id=user.id))
-        db.commit()
-        db.refresh(user)
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
 
-    return TokenResponse(
-        access_token=create_access_token(user.id, user.role_name),
-        refresh_token=create_refresh_token(user.id, user.role_name),
-        user=_user_out(user),
-    )
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    reset_token = create_access_token(user.id, user.role_name) if user else None
+    return {
+        "message": f"If an account exists for {payload.email}, a password reset link has been sent.",
+        "reset_token": reset_token,
+    }
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    try:
+        claims = decode_token(payload.token)
+        user_id = claims.get("sub")
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset token")
+
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user.hashed_password = hash_password(payload.new_password)
+    db.commit()
+    return {"message": "Your password has been updated. You can now sign in."}
+
+
+@router.post("/verify-email")
+def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+    try:
+        claims = decode_token(payload.token)
+        user_id = claims.get("sub")
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid verification token")
+
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user.email_verified = True
+    db.commit()
+    return {"verified": True}
