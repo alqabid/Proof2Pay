@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, Star } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
@@ -74,7 +74,7 @@ export function ClientContributorsPage() {
           Recommended Contributors
         </h1>
         <p className="text-sm text-slate-500">
-          Matched by demonstrated skills, portfolio relevance, and verified Proof of Work—not just
+          Matched by demonstrated skills, portfolio relevance, and verified Proof of Work, not just
           years on a CV.
         </p>
       </div>
@@ -165,7 +165,7 @@ export function ClientReviewsPage() {
     return INITIAL_REVIEWS
   })
   const [contributorName, setContributorName] = useState('Kojo Boateng')
-  const [projectTitle, setProjectTitle] = useState('Mensah Artisan Pastries — Web & Ordering')
+  const [projectTitle, setProjectTitle] = useState('Mensah Artisan Pastries, Web & Ordering')
   const [rating, setRating] = useState(5)
   const [comment, setComment] = useState('')
   const [submittedNotice, setSubmittedNotice] = useState(false)

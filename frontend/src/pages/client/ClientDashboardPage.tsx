@@ -1,4 +1,4 @@
-import { Briefcase, FileText, FolderKanban, Users, Wallet } from 'lucide-react'
+﻿import { Briefcase, FileText, FolderKanban, Users, Wallet } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LoadingState } from '@/components/common/StateFeedback'
 import { StatCard } from '@/components/dashboard/StatCard'
@@ -83,7 +83,7 @@ export function ClientDashboardPage() {
               Not sure what technical services you need next?
             </h2>
             <p className="mt-1 text-sm text-emerald-800">
-              Describe your goal in your own words — our AI breaks it down into deliverables, skills,
+              Describe your goal in your own words, our AI breaks it down into deliverables, skills,
               and an indicative budget.
             </p>
           </div>

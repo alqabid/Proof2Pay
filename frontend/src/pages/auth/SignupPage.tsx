@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   ArrowLeft,
@@ -704,7 +704,7 @@ export function SignupPage() {
                     {cvFilename ? `CV uploaded: ${cvFilename}` : 'Upload your CV / Resume (optional)'}
                   </p>
                   <p className="text-[11px] text-forest-700/65">
-                    PDF, DOCX, or TXT — AI extracts your skills automatically
+                    PDF, DOCX, or TXT, AI extracts your skills automatically
                   </p>
                 </div>
               </div>

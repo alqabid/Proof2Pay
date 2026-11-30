@@ -1,4 +1,4 @@
-import { MOCK_CONTRIBUTORS } from '@/data/mockData'
+﻿import { MOCK_CONTRIBUTORS } from '@/data/mockData'
 import { apiClient } from '@/lib/apiClient'
 import { env } from '@/lib/env'
 import type { ContributorProfile, PortfolioItem, ResumeParseResult } from '@/types'
@@ -349,7 +349,7 @@ export const contributorService = {
       return {
         url: normalized,
         domain,
-        title: `${domain} — Live Project Showcase`,
+        title: `${domain}, Live Project Showcase`,
         description: `Interactive preview of published work hosted on ${domain}.`,
       }
     }

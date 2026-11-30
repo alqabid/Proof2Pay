@@ -1,4 +1,4 @@
-import passportAbenaImg from '@/assets/passport-abena.jpg'
+﻿import passportAbenaImg from '@/assets/passport-abena.jpg'
 import passportAdireImg from '@/assets/passport-adire.jpg'
 import passportAminaImg from '@/assets/passport-amina.jpg'
 import passportChidiImg from '@/assets/passport-chidi.jpg'
@@ -207,7 +207,7 @@ export const MOCK_CONTRIBUTORS: ContributorProfile[] = [
         githubUrl: 'https://github.com/kojo-boateng/osu-bites-ordering',
         link: 'https://osubites.example.gh',
         previewDomain: 'osubites.example.gh',
-        previewTitle: 'Osu Bites Kitchen — Order Jollof, Grills & Drinks Online',
+        previewTitle: 'Osu Bites Kitchen, Order Jollof, Grills & Drinks Online',
         previewDescription: 'Mobile-first menu and Paystack/MoMo checkout portal for Accra customers.',
         aiStructured: true,
       },
@@ -236,7 +236,7 @@ export const MOCK_CONTRIBUTORS: ContributorProfile[] = [
     resumeFilename: 'Kojo_Boateng_CV_2026.pdf',
     resumeUpdatedAt: '2026-10-10',
     resumeText:
-      'Kojo Boateng — Self-Taught Full-Stack Developer (Kumasi, Ghana)\n\nLearning & Courses:\n• ALX Software Engineering Track (Backend & APIs)\n• FreeCodeCamp Responsive Web & TypeScript Curriculum\n• Self-directed production builds on a home laptop\n\nTechnical Skills:\nReact, TypeScript, Python, FastAPI, PostgreSQL, Tailwind CSS, REST APIs, Mobile Money Integration\n\nPersonal & Unpublished Projects:\n• Accra Shuttle Booking Prototype: Seat reservation & QR ticket generator for intercity transport (unpublished personal build).\n• Makola Vendor Ledger: Simple offline-first sales tracker prototype for market traders.',
+      'Kojo Boateng, Self-Taught Full-Stack Developer (Kumasi, Ghana)\n\nLearning & Courses:\n• ALX Software Engineering Track (Backend & APIs)\n• FreeCodeCamp Responsive Web & TypeScript Curriculum\n• Self-directed production builds on a home laptop\n\nTechnical Skills:\nReact, TypeScript, Python, FastAPI, PostgreSQL, Tailwind CSS, REST APIs, Mobile Money Integration\n\nPersonal & Unpublished Projects:\n• Accra Shuttle Booking Prototype: Seat reservation & QR ticket generator for intercity transport (unpublished personal build).\n• Makola Vendor Ledger: Simple offline-first sales tracker prototype for market traders.',
     matchScore: 96,
     matchReason: 'Strong match on React, responsive web development, and SME online ordering builds.',
   },
@@ -281,7 +281,7 @@ export const MOCK_CONTRIBUTORS: ContributorProfile[] = [
     resumeFilename: 'Abena_Osei_Marketing_Resume.pdf',
     resumeUpdatedAt: '2026-10-20',
     resumeText:
-      'Abena Osei — BSc Marketing Graduate (Accra, Ghana)\n\nEducation:\n• University of Ghana Business School — BSc Marketing (First Class Honours)\n• Google Digital Marketing & E-Commerce Certificate\n\nCore Capabilities:\nBrand Identity, Social Media Management, Copywriting, Content Strategy, Figma, Canva, SEO\n\nPersonal & Academic Projects:\n• Campus Thrift Pop-Up Campaign: Grew student thrift pop-up attendance by 240% using WhatsApp & Instagram reels.\n• SheaGlow Naturals Brand Refresh: Complete packaging & 30-day launch calendar.',
+      'Abena Osei, BSc Marketing Graduate (Accra, Ghana)\n\nEducation:\n• University of Ghana Business School, BSc Marketing (First Class Honours)\n• Google Digital Marketing & E-Commerce Certificate\n\nCore Capabilities:\nBrand Identity, Social Media Management, Copywriting, Content Strategy, Figma, Canva, SEO\n\nPersonal & Academic Projects:\n• Campus Thrift Pop-Up Campaign: Grew student thrift pop-up attendance by 240% using WhatsApp & Instagram reels.\n• SheaGlow Naturals Brand Refresh: Complete packaging & 30-day launch calendar.',
     matchScore: 93,
     matchReason: 'Direct experience launching food/consumer SME branding and social media growth.',
   },
@@ -642,7 +642,7 @@ export const MOCK_AI_ANALYSIS: AIProjectAnalysisResponse = {
     'Which city or neighbourhoods do you primarily deliver to?',
   ],
   assumptions: [
-    'Indicative estimate only — final budget is set by you and agreed with the selected contributor.',
+    'Indicative estimate only, final budget is set by you and agreed with the selected contributor.',
     'Content and menu pricing will be provided by the business owner.',
   ],
 }

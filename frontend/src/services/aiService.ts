@@ -1,4 +1,4 @@
-import { apiClient } from '@/lib/apiClient'
+﻿import { apiClient } from '@/lib/apiClient'
 import { env } from '@/lib/env'
 import type {
   AIProjectAnalysisResponse,
@@ -206,7 +206,7 @@ function buildLocalFallbackAnalysis(payload: BusinessAnalysisRequest): AIProject
       currency: payload.currency || 'USD',
       confidence: 'medium',
       isIndicative: true,
-      factors: ['Indicative range based on selected scope — adjust any digit freely.'],
+      factors: ['Indicative range based on selected scope, adjust any digit freely.'],
     },
     requiresClarification: true,
     clarificationQuestions: [

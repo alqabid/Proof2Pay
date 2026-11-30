@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Award, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Globe, GraduationCap, MapPin, Star } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import heroConsultationImg from '@/assets/hero-consultation.jpg'
@@ -238,7 +238,7 @@ export function ContributorProfilePage() {
           ) : (
             <Card>
               <CardContent className="p-6 text-sm text-forest-700/75">
-                No completed Proof2Pay engagements yet — see portfolio builds below.
+                No completed Proof2Pay engagements yet, see portfolio builds below.
               </CardContent>
             </Card>
           )}

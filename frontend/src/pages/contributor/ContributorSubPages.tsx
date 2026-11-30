@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import { CheckCircle2, Eye, FileText, Globe, ImagePlus, Loader2, Plus, Trash2, Upload, Wand2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
@@ -243,7 +243,7 @@ export function ContributorSettingsPage() {
             Profile &amp; Resume Builder
           </h1>
           <p className="text-sm text-forest-700/75">
-            Upload your CV or type what you&apos;ve learned and built — clients review this before assigning work.
+            Upload your CV or type what you&apos;ve learned and built, clients review this before assigning work.
           </p>
         </div>
         <Button variant="outline" asChild>
@@ -271,7 +271,7 @@ export function ContributorSettingsPage() {
             Upload Resume or Type Your Background
           </CardTitle>
           <CardDescription>
-            No formal job history required. Include school courses, self-taught skills, or personal projects — our AI fills out your profile automatically.
+            No formal job history required. Include school courses, self-taught skills, or personal projects, our AI fills out your profile automatically.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

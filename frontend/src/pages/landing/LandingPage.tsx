@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -158,7 +158,7 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* vertical scene index — like a magazine page counter */}
+          {/* vertical scene index, like a magazine page counter */}
           <div className="glass-light absolute right-5 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-3 rounded-full px-2 py-4 xl:flex">
             {HERO_SCENES.map((s, i) => (
               <button
@@ -259,7 +259,7 @@ export function LandingPage() {
             </div>
           </Reveal>
 
-          {/* Mr. Mensah — signature lime card */}
+          {/* Mr. Mensah, signature lime card */}
           <Reveal delay={120} className="lift relative flex flex-col justify-between overflow-hidden rounded-[30px] bg-lime p-7 text-forest-950">
             <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full border-[28px] border-forest-950/[0.06]" />
             <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full border-[22px] border-white/30" />
@@ -333,7 +333,7 @@ export function LandingPage() {
                 {[
                   { icon: MessageSquareText, title: 'Say it plainly', text: 'The owner describes the problem in everyday language. No jargon, no forms full of technical words.' },
                   { icon: FileText, title: 'Get a real brief', text: 'AI identifies the services, deliverables, milestones and an indicative budget in your currency.' },
-                  { icon: Users, title: 'Meet matched talent', text: 'Contributors across the continent are ranked on skills, portfolio and availability — not on years of experience.' },
+                  { icon: Users, title: 'Meet matched talent', text: 'Contributors across the continent are ranked on skills, portfolio and availability, not on years of experience.' },
                   { icon: BadgeCheck, title: 'Approve, pay, prove', text: 'Milestones are approved by the client, payment is released, and the work joins a Proof of Work record.' },
                 ].map((step, i) => {
                   const Icon = step.icon
@@ -379,7 +379,7 @@ export function LandingPage() {
                   Built for Africa. <span className="serif-accent">Open</span> to every corner.
                 </>
               }
-              description="Whether you run a bakery in West Africa, a coffee roaster in East Africa, a studio in Southern Africa, or a growing shop in North or Central Africa — no one is left out. Hire verified talent or win real work across borders, and set your own budget in local currency or USD."
+              description="Whether you run a bakery in West Africa, a coffee roaster in East Africa, a studio in Southern Africa, or a growing shop in North or Central Africa, no one is left out. Hire verified talent or win real work across borders, and set your own budget in local currency or USD."
             />
 
             <div className="mt-10 grid grid-cols-2 gap-3">
@@ -436,7 +436,7 @@ export function LandingPage() {
               Real work, <span className="serif-accent">happening</span> every day.
             </>
           }
-          description="From solo makers and family shops to growing studios and graduates in every corner of Africa — this is who Proof2Pay is for."
+          description="From solo makers and family shops to growing studios and graduates in every corner of Africa, this is who Proof2Pay is for."
         />
 
         <div className="mt-12 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
@@ -510,7 +510,7 @@ export function LandingPage() {
               Proof that <span className="serif-accent">travels</span> with you.
             </>
           }
-          description="Client-approved records of real projects — the thing a CV could never show."
+          description="Client-approved records of real projects, the thing a CV could never show."
           action={
             <Button variant="outline" size="lg" asChild>
               <Link to="/proof-of-work">

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { CheckCircle2, Search, SlidersHorizontal } from 'lucide-react'
 import personaKojoImg from '@/assets/persona-kojo.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
@@ -80,7 +80,7 @@ export function OpportunityDiscoveryPage() {
         badge="Open African SME Briefs"
         title="Real work."
         highlight="Zero CV gates."
-        description="Every brief below starts from an actual business need — structured with clear deliverables, indicative local budgets, and milestone sign-off."
+        description="Every brief below starts from an actual business need, structured with clear deliverables, indicative local budgets, and milestone sign-off."
         image={personaKojoImg}
         imageAlt="Young African developer working on a laptop"
         footer={

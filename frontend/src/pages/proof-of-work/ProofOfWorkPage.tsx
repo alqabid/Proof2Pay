@@ -1,4 +1,4 @@
-import { Award, BadgeCheck } from 'lucide-react'
+﻿import { Award, BadgeCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import personaAbenaImg from '@/assets/persona-abena.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
@@ -17,7 +17,7 @@ export function ProofOfWorkPage() {
         badge="Verified Professional Evidence"
         title="Proof of Work"
         highlight="Registry."
-        description="Every record below is a real business project delivered on Proof2Pay and signed off by the client — turning completed engagements into career evidence that travels with you."
+        description="Every record below is a real business project delivered on Proof2Pay and signed off by the client, turning completed engagements into career evidence that travels with you."
         image={personaAbenaImg}
         imageAlt="Young African graduate smiling with a tablet in a co-working space"
         footer={

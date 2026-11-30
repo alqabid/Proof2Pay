@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Award, Check, CheckCircle2, Copy, Printer, ShieldCheck } from 'lucide-react'
 import logoLime from '@/assets/logo-lime.png'
 import { Badge } from '@/components/ui/badge'
@@ -25,7 +25,7 @@ export function Proof2PayCertificateModal({
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(
-      `Proof2Pay Verified Certificate ${certificate.certificateNumber} — ${certificate.recipientName} (${certificate.projectTitle})`
+      `Proof2Pay Verified Certificate ${certificate.certificateNumber}, ${certificate.recipientName} (${certificate.projectTitle})`
     )
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2000)

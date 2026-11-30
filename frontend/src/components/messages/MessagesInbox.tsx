@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, CheckCheck, MessageSquare, Search, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import passportAbenaImg from '@/assets/passport-abena.jpg'
@@ -41,7 +41,7 @@ function getInitialConversations(userRole: 'client' | 'contributor'): Conversati
       {
         id: 'conv-1',
         projectId: 'proj-mensah-pastry',
-        projectTitle: 'Mensah Artisan Pastries — Web & Ordering',
+        projectTitle: 'Mensah Artisan Pastries, Web & Ordering',
         counterpartyName: 'Kojo Boateng',
         counterpartyRole: 'Full-Stack Web Developer',
         counterpartyAvatar: passportKojoImg,
@@ -116,7 +116,7 @@ function getInitialConversations(userRole: 'client' | 'contributor'): Conversati
     {
       id: 'conv-c1',
       projectId: 'proj-mensah-pastry',
-      projectTitle: 'Mensah Artisan Pastries — Web & Ordering',
+      projectTitle: 'Mensah Artisan Pastries, Web & Ordering',
       counterpartyName: 'Kwame Mensah',
       counterpartyRole: 'Mensah Artisan Pastries · Client',
       counterpartyAvatar: passportMensahImg,
@@ -141,7 +141,7 @@ function getInitialConversations(userRole: 'client' | 'contributor'): Conversati
           id: 'cm3',
           senderRole: 'them',
           senderName: 'Kwame Mensah',
-          text: 'Just checked it on my phone — the pastry photos look great! Can we add mobile money checkout next?',
+          text: 'Just checked it on my phone, the pastry photos look great! Can we add mobile money checkout next?',
           time: 'Today, 10:12 AM',
         },
       ],
@@ -149,7 +149,7 @@ function getInitialConversations(userRole: 'client' | 'contributor'): Conversati
     {
       id: 'conv-c2',
       projectId: 'proj-mensah-pastry',
-      projectTitle: 'Rift Valley Roasters — Storefront',
+      projectTitle: 'Rift Valley Roasters, Storefront',
       counterpartyName: 'Rift Valley Roasters',
       counterpartyRole: 'Specialty Coffee · Client',
       counterpartyAvatar: passportAbenaImg,

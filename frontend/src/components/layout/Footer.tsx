@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react'
+﻿import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AfricaMap } from '@/components/common/AfricaMap'
 import { Logo } from '@/components/common/Logo'
@@ -51,7 +51,7 @@ export function Footer() {
                 Skills are everywhere in Africa. <span className="serif-accent text-lime">Opportunity</span> should be too.
               </h3>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-white/60">
-                Proof2Pay turns everyday business needs into clear, paid projects — and every finished project into proof
+                Proof2Pay turns everyday business needs into clear, paid projects, and every finished project into proof
                 that a young professional can deliver.
               </p>
               <Link
@@ -87,7 +87,7 @@ export function Footer() {
             <AfricaMap className="aspect-square w-full" showLabels={false} step={1.9} />
             <div className="glass-dark absolute bottom-6 left-0 rounded-2xl px-4 py-3">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">Pan-African network</p>
-              <p className="mt-1 text-sm font-medium">West · East · North · Central · Southern Africa — All 54 nations</p>
+              <p className="mt-1 text-sm font-medium">West · East · North · Central · Southern Africa, All 54 nations</p>
             </div>
           </Reveal>
         </div>

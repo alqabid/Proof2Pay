@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import {
   ArrowRight,
   Briefcase,
@@ -286,7 +286,7 @@ export function AIProjectAssistantPage() {
     clientBusiness: resolvedBusinessHeader,
     clientAvatarUrl: user?.avatarUrl,
     title: title || 'Your Project Title',
-    overview: overview || 'Tap a card or enter what you need — contributors see a clear summary here.',
+    overview: overview || 'Tap a card or enter what you need, contributors see a clear summary here.',
     businessContext: '',
     problemStatement: '',
     category,
@@ -313,7 +313,7 @@ export function AIProjectAssistantPage() {
             Project &amp; Service Builder
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold text-forest-900 sm:text-3xl">
-            Post a Job — Your Way
+            Post a Job, Your Way
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-forest-700/75">
             Pick what you need with visual cards and enter your own services &amp; skills, or tell our AI assistant in everyday English.
@@ -374,7 +374,7 @@ export function AIProjectAssistantPage() {
           <CardHeader>
             <CardTitle>1. Tap What You Need Help With</CardTitle>
             <CardDescription>
-              No writing stress — tap a card to start, or pick &ldquo;Custom / Other Work&rdquo; to enter everything yourself.
+              No writing stress, tap a card to start, or pick &ldquo;Custom / Other Work&rdquo; to enter everything yourself.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -561,7 +561,7 @@ export function AIProjectAssistantPage() {
           <CardHeader>
             <CardTitle>2. Services, Skills &amp; Budget (Fully Editable)</CardTitle>
             <CardDescription>
-              Add or remove any service and skill manually — you are always in control.
+              Add or remove any service and skill manually, you are always in control.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
