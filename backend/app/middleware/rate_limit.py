@@ -7,18 +7,45 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Simple sliding-window rate limiter; swap backing store for Redis in multi-worker prod."""
+    """Proxy-aware sliding-window rate limiter with automatic stale-IP cleanup."""
 
-    def __init__(self, app, max_requests: int = 120, window_seconds: int = 60):
+    def __init__(self, app, max_requests: int = 300, window_seconds: int = 60):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._hits: dict[str, list[float]] = defaultdict(list)
+        self._last_prune = time.time()
+
+    @staticmethod
+    def _get_client_ip(request: Request) -> str:
+        cf_ip = request.headers.get("cf-connecting-ip")
+        if cf_ip:
+            return cf_ip.strip()
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            return xff.split(",")[0].strip()
+        x_real = request.headers.get("x-real-ip")
+        if x_real:
+            return x_real.strip()
+        return request.client.host if request.client else "unknown"
 
     async def dispatch(self, request: Request, call_next):
-        client_ip = request.client.host if request.client else "unknown"
+        if request.url.path == "/health":
+            return await call_next(request)
+
+        client_ip = self._get_client_ip(request)
         now = time.time()
         window_start = now - self.window_seconds
+
+        # Periodically prune inactive IPs to keep memory bounded under high traffic
+        if now - self._last_prune > 300:
+            stale_ips = [
+                ip for ip, timestamps in self._hits.items()
+                if not timestamps or timestamps[-1] <= window_start
+            ]
+            for ip in stale_ips:
+                self._hits.pop(ip, None)
+            self._last_prune = now
 
         recent = [ts for ts in self._hits[client_ip] if ts > window_start]
         if len(recent) >= self.max_requests:

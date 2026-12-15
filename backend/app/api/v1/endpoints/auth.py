@@ -16,7 +16,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.skill import ContributorSkill, Skill
-from app.models.user import ClientProfile, ContributorProfile, User, UserSession
+from app.models.user import ClientProfile, ContributorProfile, User, UserSession, WhatsAppOTP
 from app.schemas.auth import (
     GoogleAuthRequest,
     LoginRequest,
@@ -29,9 +29,6 @@ from app.schemas.auth import (
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-# In-memory WhatsApp OTP store (normalized_phone -> (code, expires_at))
-_WHATSAPP_OTPS: dict[str, tuple[str, datetime]] = {}
 
 
 def _user_out(user: User) -> UserOut:
@@ -53,10 +50,22 @@ def _user_out(user: User) -> UserOut:
 
 
 @router.post("/whatsapp/send-code")
-def send_whatsapp_verification_code(payload: WhatsAppSendCodeRequest):
+def send_whatsapp_verification_code(
+    payload: WhatsAppSendCodeRequest,
+    db: Session = Depends(get_db),
+):
     phone = payload.whatsapp_number.strip()
     code = f"{random.randint(100000, 999999)}"
-    _WHATSAPP_OTPS[phone] = (code, datetime.now(timezone.utc) + timedelta(minutes=10))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+
+    entry = db.query(WhatsAppOTP).filter(WhatsAppOTP.phone == phone).first()
+    if entry:
+        entry.code = code
+        entry.expires_at = expires_at
+    else:
+        db.add(WhatsAppOTP(phone=phone, code=code, expires_at=expires_at))
+    db.commit()
+
     return {
         "sent": True,
         "channel": "whatsapp",
@@ -72,30 +81,35 @@ def verify_whatsapp_code(
     db: Session = Depends(get_db),
 ):
     phone = payload.whatsapp_number.strip()
-    entry = _WHATSAPP_OTPS.get(phone)
+    entry = db.query(WhatsAppOTP).filter(WhatsAppOTP.phone == phone).first()
     if not entry:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No WhatsApp verification code found for this number. Request a new code.",
         )
-    expected_code, expires_at = entry
-    if datetime.now(timezone.utc) > expires_at:
-        _WHATSAPP_OTPS.pop(phone, None)
+
+    exp = entry.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+
+    if datetime.now(timezone.utc) > exp:
+        db.delete(entry)
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="WhatsApp verification code expired.",
         )
-    if payload.code.strip() != expected_code:
+    if payload.code.strip() != entry.code:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid WhatsApp verification code.",
         )
 
-    _WHATSAPP_OTPS.pop(phone, None)
+    db.delete(entry)
     user = db.query(User).filter(User.whatsapp_number == phone).first()
     if user:
         user.whatsapp_verified = True
-        db.commit()
+    db.commit()
 
     return {"verified": True, "channel": "whatsapp", "whatsapp_number": phone}
 

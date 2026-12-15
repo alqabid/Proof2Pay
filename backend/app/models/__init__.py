@@ -20,7 +20,7 @@ from app.models.skill import (
     Qualification,
     Skill,
 )
-from app.models.user import ClientProfile, ContributorProfile, Role, User, UserSession
+from app.models.user import ClientProfile, ContributorProfile, Role, User, UserSession, WhatsAppOTP
 from app.models.workflow import (
     ProgressUpdate,
     ProjectFile,

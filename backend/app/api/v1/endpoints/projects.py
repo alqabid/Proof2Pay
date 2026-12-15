@@ -1,5 +1,8 @@
+from collections import defaultdict
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
@@ -94,6 +97,74 @@ def create_project(
     return _serialize_project(project, db, client_business_override=payload.client_business)
 
 
+def _serialize_projects_batch(projects: list[Project], db: Session) -> list[ProjectOut]:
+    """Batch-load related users, deliverables, and applicant counts in 3 queries (eliminates N+1)."""
+    if not projects:
+        return []
+    project_ids = [p.id for p in projects]
+    client_ids = list({p.client_id for p in projects})
+
+    clients = (
+        db.query(User)
+        .options(joinedload(User.client_profile))
+        .filter(User.id.in_(client_ids))
+        .all()
+    )
+    client_map = {u.id: u for u in clients}
+
+    deliverables_map: dict[str, list[str]] = defaultdict(list)
+    for proj_id, title in (
+        db.query(ProjectDeliverable.project_id, ProjectDeliverable.title)
+        .filter(ProjectDeliverable.project_id.in_(project_ids))
+        .all()
+    ):
+        deliverables_map[proj_id].append(title)
+
+    counts_map: dict[str, int] = dict(
+        db.query(ProjectApplication.project_id, func.count(ProjectApplication.id))
+        .filter(ProjectApplication.project_id.in_(project_ids))
+        .group_by(ProjectApplication.project_id)
+        .all()
+    )
+
+    out: list[ProjectOut] = []
+    for project in projects:
+        client = client_map.get(project.client_id)
+        cp = client.client_profile if client else None
+        resolved_business = (
+            (cp.business_name if cp and cp.display_as == "company" else None)
+            or (client.full_name if client else "Business Owner")
+        )
+        out.append(
+            ProjectOut(
+                id=project.id,
+                client_id=project.client_id,
+                client_name=client.full_name if client else "Business Owner",
+                client_business=resolved_business,
+                client_avatar_url=client.avatar_url if client else None,
+                title=project.title,
+                overview=project.overview,
+                business_context=project.business_context,
+                problem_statement=project.problem_statement,
+                category=project.category,
+                recommended_services=project.recommended_services or [],
+                required_skills=project.required_skills or [],
+                deliverables=deliverables_map.get(project.id, []),
+                country=project.country,
+                currency=project.currency,
+                budget_min=float(project.budget_min) if project.budget_min is not None else None,
+                budget_max=float(project.budget_max) if project.budget_max is not None else None,
+                duration_weeks=project.duration_weeks,
+                status=project.status,
+                ai_generated=project.ai_generated,
+                client_approved=project.client_approved,
+                applicant_count=counts_map.get(project.id, 0),
+                created_at=project.created_at.isoformat() if project.created_at else None,
+            )
+        )
+    return out
+
+
 @router.get("/projects", response_model=list[ProjectOut])
 def list_projects(
     category: str | None = None,
@@ -109,7 +180,7 @@ def list_projects(
     if client_id:
         query = query.filter(Project.client_id == client_id)
     projects = query.order_by(Project.created_at.desc()).all()
-    return [_serialize_project(p, db) for p in projects]
+    return _serialize_projects_batch(projects, db)
 
 
 @router.get("/projects/{project_id}", response_model=ProjectOut)

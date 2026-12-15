@@ -3,7 +3,7 @@ import { env } from '@/lib/env'
 
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
-  timeout: 15000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -11,7 +11,7 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('p2p_access_token')
-  if (token) {
+  if (token && token !== 'mock-jwt-token-proof2pay') {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
