@@ -8,14 +8,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'pill-lime-glass-3d text-forest-950 hover:brightness-105',
-        dark: 'pill-glass-3d text-lime hover:brightness-110',
-        secondary: 'pill-white-glass-3d text-forest-900 hover:brightness-[1.03]',
-        outline: 'pill-white-glass-3d text-forest-900 hover:brightness-[1.03]',
+        default: 'bg-lime text-forest-950 shadow-sm hover:bg-lime-soft',
+        dark: 'bg-forest-900 text-lime shadow-sm hover:bg-forest-800',
+        secondary: 'bg-forest-900/5 text-forest-900 hover:bg-forest-900/10',
+        outline: 'border border-forest-900/15 bg-white text-forest-900 shadow-xs hover:border-forest-900/25 hover:bg-sand/50',
         ghost: 'text-forest-800 hover:bg-forest-900/5',
-        glass: 'glass-light text-white shadow-[0_1.5px_1px_rgba(255,255,255,0.45)_inset,0_-2px_5px_rgba(0,0,0,0.28)_inset,0_10px_22px_-8px_rgba(0,0,0,0.35)] hover:bg-white/25',
-        amber: 'pill-glass-3d text-lime hover:brightness-110',
-        destructive: 'border border-white/25 bg-gradient-to-b from-clay to-[#9e3f2a] text-white shadow-[0_1.5px_1px_rgba(255,255,255,0.35)_inset,0_-2.5px_5px_rgba(0,0,0,0.45)_inset,0_10px_20px_-8px_rgba(200,85,61,0.5)] hover:brightness-110',
+        glass: 'border border-white/25 bg-white/15 text-white backdrop-blur-md hover:bg-white/25',
+        amber: 'bg-forest-900 text-lime shadow-sm hover:bg-forest-800',
+        destructive: 'bg-clay text-white shadow-sm hover:bg-clay/90',
       },
       size: {
         default: 'h-11 px-5',

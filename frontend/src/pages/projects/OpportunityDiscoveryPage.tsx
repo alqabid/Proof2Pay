@@ -84,45 +84,37 @@ export function OpportunityDiscoveryPage() {
         image={personaKojoImg}
         imageAlt="Young African developer working on a laptop"
         footer={
-          <div className="grid gap-3.5 md:grid-cols-[2fr_1fr_1fr]">
-            <div className="liquid-glass-bezel rounded-full p-1.5">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-950/75" />
-                <input
-                  className="h-11 w-full rounded-full border border-white/60 bg-white/45 pl-11 pr-4 text-sm font-medium text-forest-950 backdrop-blur-md shadow-[0_1.5px_1px_rgba(255,255,255,0.75)_inset,0_-2px_6px_rgba(12,26,19,0.10)_inset] placeholder:text-forest-950/65 focus:bg-white/65 focus:outline-none focus:ring-2 focus:ring-lime"
-                  placeholder="Search by project, problem, or skill (React, Branding)..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="liquid-glass-bezel rounded-full p-1.5">
+          <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/60" />
               <input
-                className="h-11 w-full rounded-full border border-white/60 bg-white/45 px-4 text-sm font-medium text-forest-950 backdrop-blur-md shadow-[0_1.5px_1px_rgba(255,255,255,0.75)_inset,0_-2px_6px_rgba(12,26,19,0.10)_inset] placeholder:text-forest-950/65 focus:bg-white/65 focus:outline-none focus:ring-2 focus:ring-lime"
-                placeholder="Skill (e.g. Python)"
-                value={skill}
-                onChange={(e) => setSkill(e.target.value)}
+                className="h-11 w-full rounded-full border border-white/30 bg-white/95 pl-11 pr-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+                placeholder="Search by project, problem, or skill (React, Branding)..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            <input
+              className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+              placeholder="Skill (e.g. Python)"
+              value={skill}
+              onChange={(e) => setSkill(e.target.value)}
+            />
             <div className="grid grid-cols-2 gap-3">
-              <div className="liquid-glass-bezel rounded-full p-1.5">
-                <input
-                  type="number"
-                  className="h-11 w-full rounded-full border border-white/60 bg-white/45 px-4 text-sm font-medium text-forest-950 backdrop-blur-md shadow-[0_1.5px_1px_rgba(255,255,255,0.75)_inset,0_-2px_6px_rgba(12,26,19,0.10)_inset] placeholder:text-forest-950/65 focus:bg-white/65 focus:outline-none focus:ring-2 focus:ring-lime"
-                  placeholder="Max $"
-                  value={maxBudget}
-                  onChange={(e) => setMaxBudget(e.target.value)}
-                />
-              </div>
-              <div className="liquid-glass-bezel rounded-full p-1.5">
-                <input
-                  type="number"
-                  className="h-11 w-full rounded-full border border-white/60 bg-white/45 px-4 text-sm font-medium text-forest-950 backdrop-blur-md shadow-[0_1.5px_1px_rgba(255,255,255,0.75)_inset,0_-2px_6px_rgba(12,26,19,0.10)_inset] placeholder:text-forest-950/65 focus:bg-white/65 focus:outline-none focus:ring-2 focus:ring-lime"
-                  placeholder="Max weeks"
-                  value={maxWeeks}
-                  onChange={(e) => setMaxWeeks(e.target.value)}
-                />
-              </div>
+              <input
+                type="number"
+                className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+                placeholder="Max $"
+                value={maxBudget}
+                onChange={(e) => setMaxBudget(e.target.value)}
+              />
+              <input
+                type="number"
+                className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+                placeholder="Max weeks"
+                value={maxWeeks}
+                onChange={(e) => setMaxWeeks(e.target.value)}
+              />
             </div>
           </div>
         }

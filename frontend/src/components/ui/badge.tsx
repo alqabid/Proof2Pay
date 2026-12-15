@@ -13,7 +13,7 @@ const badgeVariants = cva(
         blue: 'border-sky-300/50 bg-sky-100/60 text-sky-900',
         outline: 'border-forest-900/15 bg-white/50 text-forest-800',
         destructive: 'border-clay/30 bg-clay/10 text-clay',
-        dark: 'pill-glass-3d text-lime',
+        dark: 'border-transparent bg-forest-900 text-lime',
       },
     },
     defaultVariants: {
