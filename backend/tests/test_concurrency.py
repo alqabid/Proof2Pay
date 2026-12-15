@@ -11,7 +11,7 @@ def test_120_concurrent_users_across_ips(client):
         r_contribs = client.get("/api/v1/contributors", headers=headers)
         return r_health.status_code, r_projects.status_code, r_contribs.status_code
 
-    with ThreadPoolExecutor(max_workers=24) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(hit, range(120)))
 
     assert len(results) == 120

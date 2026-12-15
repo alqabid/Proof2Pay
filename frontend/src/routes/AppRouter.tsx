@@ -8,6 +8,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { SignupPage } from '@/pages/auth/SignupPage'
 import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage'
+import { HiringPage } from '@/pages/hiring/HiringPage'
 import { AIProjectAssistantPage } from '@/pages/client/AIProjectAssistantPage'
 import { ClientDashboardPage } from '@/pages/client/ClientDashboardPage'
 import {
@@ -38,6 +39,7 @@ export function AppRouter() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/opportunities" element={<OpportunityDiscoveryPage />} />
+          <Route path="/hiring" element={<HiringPage />} />
           <Route path="/proof-of-work" element={<ProofOfWorkPage />} />
           <Route path="/contributors/:id" element={<ContributorProfilePage />} />
         </Route>

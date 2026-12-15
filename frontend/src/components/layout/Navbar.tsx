@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 const navLinks = [
   { to: '/', label: 'Home' },
   { to: '/opportunities', label: 'Opportunities' },
+  { to: '/hiring', label: 'Hiring' },
   { to: '/proof-of-work', label: 'Proof of Work' },
   { to: '/contributors/con-kojo', label: 'Talent' },
   { to: '/client/ai-assistant', label: 'AI Brief' },

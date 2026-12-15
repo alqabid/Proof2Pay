@@ -38,6 +38,7 @@ const clientNav: NavItem[] = [
   { to: '/client/dashboard', label: 'Overview', icon: LayoutDashboard },
   { to: '/client/ai-assistant', label: 'AI Project Assistant', icon: FileText },
   { to: '/client/projects', label: 'My Projects', icon: FolderKanban },
+  { to: '/hiring', label: 'Hiring & Vacancies', icon: UserCheck },
   { to: '/client/contributors', label: 'Recommended Talent', icon: Users },
   { to: '/workspace/proj-mensah-pastry', label: 'Active Engagements', icon: Briefcase },
   { to: '/client/messages', label: 'Messages', icon: MessageSquare },
@@ -49,6 +50,7 @@ const clientNav: NavItem[] = [
 const contributorNav: NavItem[] = [
   { to: '/contributor/dashboard', label: 'Overview', icon: LayoutDashboard },
   { to: '/opportunities', label: 'Browse Opportunities', icon: Search },
+  { to: '/hiring', label: 'Job Vacancies', icon: Briefcase },
   { to: '/contributor/applications', label: 'Applications', icon: FileText },
   { to: '/workspace/proj-mensah-pastry', label: 'Active Projects', icon: Briefcase },
   { to: '/contributors/con-kojo', label: 'My Portfolio', icon: UserCheck },

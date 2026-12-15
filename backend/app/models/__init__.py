@@ -1,6 +1,7 @@
 from app.models.admin import AuditLog, Dispute, SystemSetting
 from app.models.ai import AIFeedback, AIRequest, AIResponse, AISuggestion, ModelVersion
 from app.models.communication import Conversation, Message, Notification, Review
+from app.models.hiring import JobApplication, JobVacancy
 from app.models.payment import Invoice, Payment, PaymentEvent, Transaction
 from app.models.project import (
     Project,
