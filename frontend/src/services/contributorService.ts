@@ -176,7 +176,6 @@ function mapBackendContributor(raw: any): ContributorProfile {
   if (raw.fullName) return raw as ContributorProfile
   return {
     id: raw.id,
-    userId: raw.user_id,
     fullName: raw.full_name || 'Contributor',
     country: raw.country || 'Africa',
     city: raw.city || '',
