@@ -8,14 +8,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-lime text-forest-950 shadow-sm hover:bg-lime-soft',
-        dark: 'bg-forest-900 text-lime shadow-sm hover:bg-forest-800',
-        secondary: 'bg-forest-900/5 text-forest-900 hover:bg-forest-900/10',
-        outline: 'border border-forest-900/15 bg-white text-forest-900 shadow-xs hover:border-forest-900/25 hover:bg-sand/50',
-        ghost: 'text-forest-800 hover:bg-forest-900/5',
-        glass: 'border border-white/25 bg-white/15 text-white backdrop-blur-md hover:bg-white/25',
-        amber: 'bg-forest-900 text-lime shadow-sm hover:bg-forest-800',
-        destructive: 'bg-clay text-white shadow-sm hover:bg-clay/90',
+        default: 'bg-lime text-forest-950 shadow-[0_4px_14px_-4px_rgba(150,191,36,0.38)] hover:bg-lime-soft',
+        dark: 'bg-forest-900 text-lime shadow-[0_4px_12px_-4px_rgba(20,36,28,0.24)] hover:bg-forest-800',
+        secondary: 'bg-forest-900/[0.045] text-forest-900 hover:bg-forest-900/[0.08]',
+        outline: 'border border-forest-900/10 bg-white/85 text-forest-900 shadow-[0_2px_8px_-3px_rgba(20,36,28,0.06)] hover:border-forest-900/20 hover:bg-white',
+        ghost: 'text-forest-800 hover:bg-forest-900/[0.05]',
+        glass: 'border border-white/20 bg-white/15 text-white backdrop-blur-md hover:bg-white/25',
+        amber: 'bg-forest-900 text-lime shadow-[0_4px_12px_-4px_rgba(20,36,28,0.24)] hover:bg-forest-800',
+        destructive: 'bg-clay text-white shadow-[0_4px_12px_-4px_rgba(201,100,79,0.3)] hover:bg-clay/90',
       },
       size: {
         default: 'h-11 px-5',

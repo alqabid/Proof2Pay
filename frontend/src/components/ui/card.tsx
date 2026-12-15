@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 /** Default card is frosted glass — it picks up the ambient colour orbs behind every page. */
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('glass rounded-[26px] text-forest-900', className)} {...props} />
+  return <div className={cn('glass rounded-[28px] text-forest-900', className)} {...props} />
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
