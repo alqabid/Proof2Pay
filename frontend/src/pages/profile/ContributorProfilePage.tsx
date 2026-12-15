@@ -21,15 +21,25 @@ export function ContributorProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1300px] px-4 pt-32 pb-20 sm:px-6">
-        <LoadingState label="Loading contributor profile..." />
+      <div className="pb-20">
+        <div className="mx-auto max-w-[1380px] px-3 pt-3 sm:px-5 sm:pt-4">
+          <div className="h-28 rounded-[32px] bg-forest-900" />
+        </div>
+        <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
+          <LoadingState label="Loading contributor profile..." />
+        </div>
       </div>
     )
   }
   if (isError || !contributor) {
     return (
-      <div className="mx-auto max-w-[1300px] px-4 pt-32 pb-20 sm:px-6">
-        <ErrorState message="Contributor profile not found." />
+      <div className="pb-20">
+        <div className="mx-auto max-w-[1380px] px-3 pt-3 sm:px-5 sm:pt-4">
+          <div className="h-28 rounded-[32px] bg-forest-900" />
+        </div>
+        <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
+          <ErrorState message="Contributor profile not found." />
+        </div>
       </div>
     )
   }

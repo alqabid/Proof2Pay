@@ -50,7 +50,7 @@ export function Navbar() {
           'flex items-center justify-between transition-all duration-300',
           scrolled
             ? 'liquid-glass h-14 w-full rounded-none border-x-0 border-t-0 px-5 sm:px-10'
-            : 'mx-auto mt-2 h-16 max-w-[1340px] rounded-full bg-transparent px-5 shadow-none sm:px-6'
+            : 'mx-auto mt-2 h-16 max-w-[1340px] rounded-full border border-white/10 bg-forest-950/60 px-5 backdrop-blur-md sm:px-6'
         )}
       >
         <div

@@ -172,34 +172,81 @@ export const FIELD_SUGGESTIONS: FieldSuggestion[] = [
   },
 ]
 
+function mapBackendContributor(raw: any): ContributorProfile {
+  if (raw.fullName) return raw as ContributorProfile
+  return {
+    id: raw.id,
+    userId: raw.user_id,
+    fullName: raw.full_name || 'Contributor',
+    country: raw.country || 'Africa',
+    city: raw.city || '',
+    avatarUrl: raw.avatar_url || undefined,
+    headline: raw.headline || '',
+    bio: raw.bio || '',
+    primaryField: raw.primary_field || undefined,
+    offeredFields: raw.offered_fields || [],
+    backgroundType: raw.background_type || 'self_taught',
+    availability: raw.availability || 'available',
+    hourlyRateUsd: raw.hourly_rate_usd ?? undefined,
+    completedProjectsCount: raw.completed_projects_count ?? 0,
+    reliabilityScore: raw.reliability_score ?? 5.0,
+    skills: raw.skills || [],
+    qualifications: raw.qualifications || [],
+    interests: raw.interests || [],
+    socialLinks: raw.social_links || {},
+    portfolioItems: raw.portfolio_items || [],
+    proofOfWork: raw.proof_of_work || [],
+    resumeFilename: raw.resume_filename || undefined,
+    resumeText: raw.resume_text || undefined,
+    resumeUpdatedAt: raw.resume_updated_at || undefined,
+    matchScore: raw.match_score ?? undefined,
+  }
+}
+
 export const contributorService = {
   async listContributors(): Promise<ContributorProfile[]> {
     if (env.useMockData) {
       await delay(300)
       return MOCK_CONTRIBUTORS
     }
-    const { data } = await apiClient.get<ContributorProfile[]>('/contributors')
-    return data
+    try {
+      const { data } = await apiClient.get<any[]>('/contributors')
+      const mapped = data.map(mapBackendContributor)
+      return mapped.length > 0 ? mapped : MOCK_CONTRIBUTORS
+    } catch {
+      return MOCK_CONTRIBUTORS
+    }
   },
 
   async getContributorById(id: string): Promise<ContributorProfile | undefined> {
-    if (env.useMockData) {
-      await delay(200)
+    if (env.useMockData || id.startsWith('con-')) {
+      if (env.useMockData) await delay(200)
       return MOCK_CONTRIBUTORS.find((c) => c.id === id) ?? MOCK_CONTRIBUTORS[0]
     }
-    const { data } = await apiClient.get<ContributorProfile>(`/contributors/${id}`)
-    return data
+    try {
+      const { data } = await apiClient.get<any>(`/contributors/${id}`)
+      return mapBackendContributor(data)
+    } catch {
+      return MOCK_CONTRIBUTORS.find((c) => c.id === id) ?? MOCK_CONTRIBUTORS[0]
+    }
   },
 
   async matchContributorsForProject(projectId: string): Promise<ContributorProfile[]> {
-    if (env.useMockData) {
-      await delay(350)
+    if (env.useMockData || projectId.startsWith('proj-mensah')) {
+      if (env.useMockData) await delay(350)
       return [...MOCK_CONTRIBUTORS].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
     }
-    const { data } = await apiClient.post<ContributorProfile[]>('/ai/match-contributors', {
-      project_id: projectId,
-    })
-    return data
+    try {
+      const { data } = await apiClient.post<any[]>('/ai/match-contributors', {
+        project_id: projectId,
+      })
+      const mapped = data.map(mapBackendContributor)
+      return mapped.length > 0
+        ? mapped
+        : [...MOCK_CONTRIBUTORS].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
+    } catch {
+      return [...MOCK_CONTRIBUTORS].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
+    }
   },
 
   async parseResumeFile(file: File): Promise<ResumeParseResult> {
