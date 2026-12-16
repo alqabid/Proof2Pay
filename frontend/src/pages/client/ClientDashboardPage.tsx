@@ -1,6 +1,6 @@
 ﻿import { Briefcase, FileText, FolderKanban, Users, Wallet } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LoadingState } from '@/components/common/StateFeedback'
+import { EmptyState, LoadingState } from '@/components/common/StateFeedback'
 import { StatCard } from '@/components/dashboard/StatCard'
 import { ContributorCard } from '@/components/profiles/ContributorCard'
 import { ProjectCard } from '@/components/projects/ProjectCard'
@@ -14,14 +14,17 @@ export function ClientDashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { data: allProjects, isLoading: loadingProjects } = useProjects()
-  const { data: contributors } = useMatchedContributors('proj-mensah-pastry')
-  const { data: payments } = usePayments()
-
   const projects = allProjects?.filter(
     (p) =>
       p.clientId === user?.id ||
       p.clientName.toLowerCase() === (user?.fullName || '').toLowerCase()
   )
+  const firstProjectId = projects?.[0]?.id || ''
+  const { data: contributors } = useMatchedContributors(firstProjectId)
+  const { data: payments } = usePayments()
+
+  const activeEngagements =
+    projects?.filter((p) => p.status === 'in_progress' || p.status === 'in_review').length ?? 0
 
   const escrowTotal =
     payments?.filter((p) => p.status === 'escrow').reduce((acc, p) => acc + p.amount, 0) ?? 0
@@ -48,22 +51,22 @@ export function ClientDashboardPage() {
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="My Projects"
+          title="My Posted Jobs"
           value={projects?.length ?? 0}
-          subtitle="1 active workspace"
+          subtitle={`${projects?.length ?? 0} total posted`}
           icon={FolderKanban}
         />
         <StatCard
           title="Matched Talent"
-          value={contributors?.length ?? 0}
+          value={projects?.length ? (contributors?.length ?? 0) : 0}
           subtitle="Ranked by skills & proof"
           icon={Users}
           tone="amber"
         />
         <StatCard
-          title="Active Engagements"
-          value={1}
-          subtitle="Milestone 2 in review"
+          title="Active Workspaces"
+          value={activeEngagements}
+          subtitle={activeEngagements > 0 ? 'In progress' : 'No active workspaces yet'}
           icon={Briefcase}
         />
         <StatCard
@@ -93,36 +96,45 @@ export function ClientDashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Recommended Contributors */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            Recommended Contributors
-          </h2>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/client/contributors">See all matches</Link>
-          </Button>
-        </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          {contributors?.slice(0, 2).map((c) => (
-            <ContributorCard key={c.id} contributor={c} showMatchScore />
-          ))}
-        </div>
-      </section>
+      {/* Recommended Talent (only once client has posted a job) */}
+      {projects && projects.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Recommended Talent
+            </h2>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/client/contributors">See all matches</Link>
+            </Button>
+          </div>
+          <div className="grid gap-6 md:grid-cols-2">
+            {contributors?.slice(0, 2).map((c) => (
+              <ContributorCard key={c.id} contributor={c} showMatchScore />
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* Recent Projects */}
+      {/* Recent Jobs */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-slate-900">Your Projects</h2>
+          <h2 className="font-display text-lg font-bold text-slate-900">Your Posted Jobs</h2>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/client/projects">View all</Link>
           </Button>
         </div>
         {loadingProjects ? (
-          <LoadingState label="Loading your projects..." />
+          <LoadingState label="Loading your jobs..." />
+        ) : !projects?.length ? (
+          <EmptyState
+            title="No jobs posted yet"
+            description="Describe what your business needs with Post with AI to get matched with specialists."
+            actionLabel="Post a Job with AI"
+            onAction={() => navigate('/client/ai-assistant')}
+          />
         ) : (
           <div className="grid gap-6 md:grid-cols-2">
-            {projects?.slice(0, 2).map((p) => (
+            {projects.slice(0, 2).map((p) => (
               <ProjectCard
                 key={p.id}
                 project={p}

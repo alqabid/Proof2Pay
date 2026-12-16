@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
@@ -24,6 +24,7 @@ export function LoginPage() {
   const { login, loginWithGoogle, switchDemoRole } = useAuth()
   const navigate = useNavigate()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [googleLoading, setGoogleLoading] = useState(false)
   const [pendingGoogleUser, setPendingGoogleUser] = useState<GoogleAccountResult | null>(null)
   const [showPassword, setShowPassword] = useState(false)
 
@@ -108,10 +109,12 @@ export function LoginPage() {
           type="button"
           variant="outline"
           size="lg"
+          disabled={googleLoading}
           className="w-full justify-center gap-2.5 bg-white"
           onClick={async () => {
             setServerError(null)
             setPendingGoogleUser(null)
+            setGoogleLoading(true)
             try {
               const googleUser = await promptGoogleSignIn()
               try {
@@ -128,17 +131,31 @@ export function LoginPage() {
                 const status = (err as { status?: number })?.status
                 if (status === 404) {
                   setPendingGoogleUser(googleUser)
+                  setTimeout(() => {
+                    navigate('/signup', { state: { googleUser } })
+                  }, 900)
                 } else {
                   throw err
                 }
               }
             } catch (err) {
               setServerError(err instanceof Error ? err.message : 'Google sign-in failed')
+            } finally {
+              setGoogleLoading(false)
             }
           }}
         >
-          <GoogleIcon className="h-4 w-4" />
-          Continue with Google (Gmail)
+          {googleLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Connecting Google Account...
+            </>
+          ) : (
+            <>
+              <GoogleIcon className="h-4 w-4" />
+              Continue with Google (Gmail)
+            </>
+          )}
         </Button>
 
         <div className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-forest-700/45">

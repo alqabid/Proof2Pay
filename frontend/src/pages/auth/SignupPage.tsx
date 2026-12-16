@@ -82,6 +82,7 @@ export function SignupPage() {
   const [cvFilename, setCvFilename] = useState('')
   const [parsingCv, setParsingCv] = useState(false)
   const [submittingFinal, setSubmittingFinal] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
 
   const matchingFields = matchWorkFields(fieldQuery)
 
@@ -157,6 +158,7 @@ export function SignupPage() {
 
   const handleGoogleContinue = async () => {
     setServerError(null)
+    setGoogleLoading(true)
     try {
       const googleUser = await promptGoogleSignIn()
       const user = await loginWithGoogle({
@@ -185,6 +187,8 @@ export function SignupPage() {
       }
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Google sign-in failed')
+    } finally {
+      setGoogleLoading(false)
     }
   }
 
@@ -351,11 +355,21 @@ export function SignupPage() {
               type="button"
               variant="outline"
               size="lg"
+              disabled={googleLoading}
               className="w-full justify-center gap-2.5"
               onClick={handleGoogleContinue}
             >
-              <GoogleIcon className="h-4 w-4" />
-              Continue with Google (Gmail)
+              {googleLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Connecting Google Account...
+                </>
+              ) : (
+                <>
+                  <GoogleIcon className="h-4 w-4" />
+                  Continue with Google (Gmail)
+                </>
+              )}
             </Button>
 
             <div className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-forest-700/45">

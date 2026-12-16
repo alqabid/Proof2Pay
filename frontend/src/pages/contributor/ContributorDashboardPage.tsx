@@ -1,6 +1,6 @@
 import { Award, Briefcase, CheckCircle2, FileText, Search, Wallet } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LoadingState, StatusBadge } from '@/components/common/StateFeedback'
+import { EmptyState, LoadingState, StatusBadge } from '@/components/common/StateFeedback'
 import { StatCard } from '@/components/dashboard/StatCard'
 import { ProofOfWorkCard } from '@/components/profiles/ProofOfWorkCard'
 import { ProjectCard } from '@/components/projects/ProjectCard'
@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useAuth } from '@/contexts/AuthContext'
-import { useApplications, useProjects, useProofOfWork } from '@/hooks/useQueries'
+import { useApplications, useContributor, useProjects, useProofOfWork } from '@/hooks/useQueries'
 import { formatCurrency } from '@/lib/utils'
 
 export function ContributorDashboardPage() {
@@ -16,14 +16,32 @@ export function ContributorDashboardPage() {
   const navigate = useNavigate()
   const { data: projects, isLoading: loadingProjects } = useProjects()
   const { data: applications } = useApplications()
-  const { data: powRecords } = useProofOfWork('con-kojo')
+  const { data: powRecords } = useProofOfWork(user?.id)
+  const { data: profile } = useContributor(user?.id || '')
+
+  const isDemoAccount = user?.id === 'usr-kojo' || user?.id === 'con-kojo'
+  const myPow = isDemoAccount ? (powRecords ?? []) : (powRecords ?? []).filter((r) => r.contributorId === user?.id)
+  const myApps = isDemoAccount ? (applications ?? []) : (applications ?? []).filter((a) => a.contributorId === user?.id)
+  const activeCount = myApps.filter((a) => a.status === 'accepted').length
+  const shortlistedCount = myApps.filter((a) => a.status === 'shortlisted').length
+  const earnedTotal = isDemoAccount ? 620 : 0
+  const userSkills = profile?.skills ?? []
+  const hasPortfolioOrSkills = userSkills.length > 0 || (profile?.portfolio?.length ?? 0) > 0
+
+  const matchedProjects = hasPortfolioOrSkills
+    ? (projects ?? []).filter((p) =>
+        p.requiredSkills.some((req) =>
+          userSkills.some((s) => s.toLowerCase() === req.toLowerCase())
+        )
+      )
+    : []
 
   return (
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900">
-            Welcome back, {user?.fullName}
+            Welcome, {user?.fullName}
           </h1>
           <p className="text-sm text-slate-500">
             Track your applications, active milestones, and verified Proof of Work.
@@ -32,7 +50,7 @@ export function ContributorDashboardPage() {
         <Button asChild>
           <Link to="/opportunities">
             <Search className="h-4 w-4" />
-            Browse Opportunities
+            Browse Jobs
           </Link>
         </Button>
       </div>
@@ -41,71 +59,91 @@ export function ContributorDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Verified Proof of Work"
-          value={powRecords?.length ?? 1}
-          subtitle="Client-approved records"
+          value={myPow.length}
+          subtitle={myPow.length > 0 ? 'Client-approved records' : 'Complete a job to earn proof'}
           icon={Award}
         />
         <StatCard
           title="Applications"
-          value={applications?.length ?? 0}
-          subtitle="1 shortlisted"
+          value={myApps.length}
+          subtitle={`${shortlistedCount} shortlisted`}
           icon={FileText}
           tone="amber"
         />
         <StatCard
-          title="Active Projects"
-          value={1}
-          subtitle="Mensah Pastries Website"
+          title="Active Jobs"
+          value={activeCount}
+          subtitle={activeCount > 0 ? 'In progress' : 'No active jobs yet'}
           icon={Briefcase}
         />
         <StatCard
           title="Total Earned"
-          value={formatCurrency(620)}
+          value={formatCurrency(earnedTotal)}
           subtitle="Escrow + released"
           icon={Wallet}
           tone="slate"
         />
       </div>
 
-      {/* Skills Demonstrated */}
+      {/* Skills Demonstrated or Onboarding Prompt */}
       <Card>
         <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Skills Demonstrated Through Completed Work
+              {hasPortfolioOrSkills ? 'Your Profile Skills' : 'Complete Your Profile First'}
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {['React', 'TypeScript', 'Python', 'FastAPI', 'REST APIs', 'PostgreSQL'].map(
-                (skill) => (
+            {hasPortfolioOrSkills ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {userSkills.map((skill) => (
                   <Badge key={skill} variant="default">
                     <CheckCircle2 className="h-3 w-3" />
                     {skill}
                   </Badge>
-                )
-              )}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-sm text-slate-600">
+                Add your skills, portfolio links, or CV so Proof2Pay can match you with relevant jobs.
+              </p>
+            )}
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/contributors/con-kojo">View Public Profile</Link>
+            <Link to={hasPortfolioOrSkills && user?.id ? `/contributors/${user.id}` : '/contributor/settings'}>
+              {hasPortfolioOrSkills ? 'View Public Profile' : 'Add Skills & Portfolio'}
+            </Link>
           </Button>
         </CardContent>
       </Card>
 
-      {/* Recommended Projects */}
+      {/* Recommended Jobs (only shown once user has added skills/portfolio) */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold text-slate-900">
-            Recommended Opportunities
+            Recommended Jobs
           </h2>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/opportunities">See all</Link>
           </Button>
         </div>
-        {loadingProjects ? (
+        {!hasPortfolioOrSkills ? (
+          <EmptyState
+            title="No job recommendations yet"
+            description="Upload your portfolio or add your skills in Profile Settings to receive matched job recommendations."
+            actionLabel="Add Skills & Portfolio"
+            onAction={() => navigate('/contributor/settings')}
+          />
+        ) : loadingProjects ? (
           <LoadingState />
+        ) : matchedProjects.length === 0 ? (
+          <EmptyState
+            title="No exact skill matches right now"
+            description="Browse all open jobs to find work that fits your craft."
+            actionLabel="Browse All Jobs"
+            onAction={() => navigate('/opportunities')}
+          />
         ) : (
           <div className="grid gap-6 md:grid-cols-2">
-            {projects?.slice(0, 2).map((p) => (
+            {matchedProjects.slice(0, 2).map((p) => (
               <ProjectCard
                 key={p.id}
                 project={p}
@@ -118,32 +156,34 @@ export function ContributorDashboardPage() {
       </section>
 
       {/* Recent Applications */}
-      <section className="space-y-4">
-        <h2 className="font-display text-lg font-bold text-slate-900">Recent Applications</h2>
-        <div className="space-y-3">
-          {applications?.map((app) => (
-            <Card key={app.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-                <div>
-                  <p className="font-semibold text-slate-900">{app.projectTitle}</p>
-                  <p className="text-xs text-slate-500">
-                    {app.clientBusiness} • Proposed {formatCurrency(app.proposedBudget, app.currency)} •{' '}
-                    {app.estimatedWeeks} weeks
-                  </p>
-                </div>
-                <StatusBadge status={app.status} />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </section>
+      {myApps.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="font-display text-lg font-bold text-slate-900">Recent Applications</h2>
+          <div className="space-y-3">
+            {myApps.map((app) => (
+              <Card key={app.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
+                  <div>
+                    <p className="font-semibold text-slate-900">{app.projectTitle}</p>
+                    <p className="text-xs text-slate-500">
+                      {app.clientBusiness} • Proposed {formatCurrency(app.proposedBudget, app.currency)} •{' '}
+                      {app.estimatedWeeks} weeks
+                    </p>
+                  </div>
+                  <StatusBadge status={app.status} />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Proof of Work */}
-      {powRecords && powRecords.length > 0 && (
+      {myPow.length > 0 && (
         <section className="space-y-4">
           <h2 className="font-display text-lg font-bold text-slate-900">Latest Proof of Work</h2>
           <div className="grid gap-6 md:grid-cols-2">
-            {powRecords.map((r) => (
+            {myPow.map((r) => (
               <ProofOfWorkCard key={r.id} record={r} />
             ))}
           </div>
