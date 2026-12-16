@@ -27,6 +27,7 @@ import {
   ContributorSettingsPage,
 } from '@/pages/contributor/ContributorSubPages'
 import { LandingPage } from '@/pages/landing/LandingPage'
+import { MessagesGatePage } from '@/pages/messages/MessagesGatePage'
 import { ContributorProfilePage } from '@/pages/profile/ContributorProfilePage'
 import { TalentDirectoryPage } from '@/pages/profile/TalentDirectoryPage'
 import { OpportunityDiscoveryPage } from '@/pages/projects/OpportunityDiscoveryPage'
@@ -47,6 +48,7 @@ export function AppRouter() {
           <Route path="/verify/:certificateNumber" element={<VerifyCertificatePage />} />
           <Route path="/talent" element={<TalentDirectoryPage />} />
           <Route path="/post-project" element={<AIProjectAssistantPage publicShell />} />
+          <Route path="/messages" element={<MessagesGatePage />} />
           <Route path="/contributors/:id" element={<ContributorProfilePage />} />
         </Route>
 

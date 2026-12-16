@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Menu, Search, X } from 'lucide-react'
+import { ArrowUpRight, Menu, MessageSquare, Search, X } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '@/components/common/Logo'
 import { useAuth } from '@/contexts/AuthContext'
@@ -38,6 +38,7 @@ export function Navbar() {
   }, [location.pathname])
 
   const dashboardPath = user?.role === 'client' ? '/client/dashboard' : '/contributor/dashboard'
+  const messagesPath = user?.role === 'client' ? '/client/messages' : user?.role === 'contributor' ? '/contributor/messages' : '/messages'
 
   return (
     <header
@@ -87,11 +88,21 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => navigate('/opportunities')}
-            aria-label="Search opportunities"
+            aria-label="Search projects"
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/20 text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
           >
             <Search className="h-4 w-4" />
           </button>
+
+          <Link
+            to={messagesPath}
+            aria-label="Messages"
+            title="Messages"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 text-[13px] font-medium text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
+          >
+            <MessageSquare className="h-4 w-4" />
+            <span>Messages</span>
+          </Link>
 
           {isAuthenticated && user ? (
             <>
@@ -169,6 +180,13 @@ export function Navbar() {
               <ArrowUpRight className="h-4 w-4 opacity-50" />
             </NavLink>
           ))}
+          <Link
+            to={messagesPath}
+            className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-lg font-medium text-white/85 transition hover:bg-white/5"
+          >
+            Messages
+            <MessageSquare className="h-4 w-4 opacity-70" />
+          </Link>
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-4">
             {isAuthenticated ? (
               <>

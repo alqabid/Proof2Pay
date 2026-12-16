@@ -173,9 +173,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
   const [authPromptOpen, setAuthPromptOpen] = useState(false)
 
-  // Visual / Manual Builder state
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('web')
-  const [category, setCategory] = useState<ServiceCategory>('Technology & Software')
+  // Project Builder state (populated by AI diagnosis or written from scratch)
+  const [category] = useState<ServiceCategory>('Technology & Software')
   const [title, setTitle] = useState(VISUAL_TEMPLATES[0].title)
   const [overview, setOverview] = useState(VISUAL_TEMPLATES[0].overview)
   const [services, setServices] = useState<string[]>(VISUAL_TEMPLATES[0].services)
@@ -202,20 +201,6 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [analysis, setAnalysis] = useState<AIProjectAnalysisResponse | null>(null)
   const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({})
   const [publishedSuccess, setPublishedSuccess] = useState(false)
-
-  const handleSelectTemplate = (tpl: QuickTemplate) => {
-    setSelectedTemplateId(tpl.id)
-    setCategory(tpl.category)
-    setTitle(tpl.title)
-    setOverview(tpl.overview)
-    setServices(tpl.services)
-    setSkills(tpl.skills)
-    setDeliverables(tpl.deliverables)
-    setBudgetMin(tpl.budgetMin)
-    setBudgetMax(tpl.budgetMax)
-    setDurationWeeks(tpl.durationWeeks)
-    setPublishedSuccess(false)
-  }
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -331,19 +316,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </p>
         </div>
 
-        {/* Modern Pill Mode Switcher */}
+        {/* Mode Switcher: AI Pitch -> Custom Tap & Build vs Write from Scratch */}
         <div className="inline-flex rounded-full border border-forest-900/10 bg-sand p-1">
-          <button
-            type="button"
-            onClick={() => setMode('visual')}
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
-              mode === 'visual' ? 'bg-forest-900 text-lime shadow-sm' : 'text-forest-800 hover:text-forest-950'
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Tap &amp; Build (Easy)
-          </button>
           <button
             type="button"
             onClick={() => setMode('ai')}
@@ -353,7 +327,18 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             )}
           >
             <Compass className="h-3.5 w-3.5" />
-            AI Consultant
+            AI Pitch &amp; Tap-to-Select
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('visual')}
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
+              mode === 'visual' ? 'bg-forest-900 text-lime shadow-sm' : 'text-forest-800 hover:text-forest-950'
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Write from Scratch
           </button>
         </div>
       </div>
@@ -405,50 +390,23 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
         </div>
       )}
 
-      {/* MODE A: Visual Quick-Pick Cards (No long writing required!) */}
+      {/* MODE: Write from Scratch (Clean custom setup, no preset templates) */}
       {mode === 'visual' && (
         <Card>
           <CardHeader>
-            <CardTitle>1. Tap What You Need Help With</CardTitle>
+            <CardTitle>Write Your Own Project Brief</CardTitle>
             <CardDescription>
-              No writing stress, tap a card to start, or pick &ldquo;Custom / Other Work&rdquo; to enter everything yourself.
+              Already know every service, skill, and deliverable you need? Fill in the scope and budget directly below.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {VISUAL_TEMPLATES.map((tpl) => {
-                const Icon = tpl.icon
-                const active = selectedTemplateId === tpl.id
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => handleSelectTemplate(tpl)}
-                    className={cn(
-                      'flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left transition-all duration-200',
-                      active
-                        ? 'border-forest-900 bg-forest-900 text-white shadow-md'
-                        : 'border-forest-900/10 bg-sand/50 text-forest-900 hover:bg-sand'
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                        active ? 'bg-lime text-forest-950' : 'bg-white text-forest-800'
-                      )}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="font-display text-sm font-semibold">{tpl.label}</p>
-                      <p className={cn('mt-0.5 text-xs', active ? 'text-white/70' : 'text-forest-700/70')}>
-                        {tpl.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-forest-700">
+              Not sure which tech or design services fit your problem? Let the AI Specialist diagnose your pitch first.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => setMode('ai')}>
+              <Compass className="h-3.5 w-3.5" />
+              Switch to AI Pitch
+            </Button>
           </CardContent>
         </Card>
       )}
