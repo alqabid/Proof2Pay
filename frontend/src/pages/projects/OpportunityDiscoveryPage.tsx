@@ -79,10 +79,10 @@ export function OpportunityDiscoveryPage() {
   return (
     <div className="pb-20">
       <PageHeroHeader
-        badge="Scoped Milestone Projects"
-        title="Deliver real work."
+        badge="Scoped Jobs & Freelance Work"
+        title="Deliver real jobs."
         highlight="Get paid with proof."
-        description="Scoped, milestone-paid projects posted by African businesses (often created with Post with AI). Deliver work, get paid via Paystack, and earn a verified Proof of Work certificate."
+        description="Scoped, milestone-paid jobs posted by African businesses and founders (often created with Post with AI). Deliver work, get paid via Paystack, and earn a verified Proof of Work certificate."
         image={personaKojoImg}
         imageAlt="Young African developer working on a laptop"
         footer={

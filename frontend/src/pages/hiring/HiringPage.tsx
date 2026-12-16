@@ -227,10 +227,10 @@ export function HiringPage() {
   return (
     <div className="pb-20">
       <PageHeroHeader
-        badge="Pan-African Job Board"
+        badge="Business & Company Vacancies"
         title="Hire great people."
-        highlight="Post a job vacancy."
-        description="Ongoing full-time, part-time, and contract roles posted by companies and founders across Africa. Looking for scoped milestone work instead? Browse Projects."
+        highlight="Post a vacancy."
+        description="Ongoing full-time, part-time, and contract vacancies posted by businesses and organisations across Africa. Looking for quick scoped work instead? Browse Jobs."
         image={heroConsultationImg}
         imageAlt="African business team reviewing hiring candidates"
         footer={

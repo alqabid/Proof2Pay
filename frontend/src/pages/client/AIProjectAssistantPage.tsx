@@ -175,6 +175,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
   const [authPromptOpen, setAuthPromptOpen] = useState(false)
+  const [showFullDetails, setShowFullDetails] = useState(false)
   const [listening, setListening] = useState(false)
 
   // Project Builder state (populated by AI diagnosis or written from scratch)
@@ -417,10 +418,10 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             AI Business Brief &amp; Project Builder
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold text-forest-900 sm:text-3xl">
-            Post a Project, Your Way
+            Post a Job, Your Way
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-forest-700/75">
-            Describe what you need in everyday English or tap a quick template. We scope deliverables, suggest budgets, and publish straight to Projects.
+            Speak or describe what you need in everyday English. We turn it into clear, scoped Jobs with fair budgets so specialists can apply right away.
           </p>
         </div>
 
@@ -459,7 +460,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             </div>
             <div>
               <p className="font-display text-sm font-semibold text-forest-900">
-                Project Published to Marketplace!
+                Job Published to Marketplace!
               </p>
               <p className="text-xs text-forest-800/75">
                 Builders across Africa can now review your brief, apply, and message you directly.
@@ -468,10 +469,10 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </div>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate('/opportunities')}>
-              Browse Live Projects
+              Browse Live Jobs
             </Button>
             <Button size="sm" onClick={() => navigate('/client/projects')}>
-              My Projects <ArrowRight className="h-3.5 w-3.5" />
+              My Posted Jobs <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
@@ -901,14 +902,45 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                     </Button>
                   </div>
                 )}
+                {/* Quick Publish + Optional Full Customization Toggle */}
+                <div className="flex flex-col gap-3 rounded-2xl border border-forest-900/15 bg-sand/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setShowFullDetails((prev) => !prev)}
+                    className="cursor-pointer text-left text-xs font-semibold text-forest-800 underline hover:text-forest-950"
+                  >
+                    {showFullDetails
+                      ? 'Hide Advanced Details & Deliverables'
+                      : 'Customize Full Details, Skills & Deliverables (Optional)'}
+                  </button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={handlePublish}
+                    disabled={
+                      createProjectMutation.isPending ||
+                      publishingBatch ||
+                      !title.trim()
+                    }
+                  >
+                    {createProjectMutation.isPending || publishingBatch
+                      ? 'Publishing...'
+                      : selectedTrackIds.length > 1
+                        ? `Publish ${selectedTrackIds.length} Separate Jobs`
+                        : 'Publish Job'}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
         </Card>
       )}
 
-      {/* 2. Customize Services, Skills, Budget & Live Preview (Shared by Both Modes!) */}
-      <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+      {/* 2. Customize Services, Skills, Budget & Live Preview */}
+      {(mode === 'visual' || showFullDetails || analysis) && (
+      <div className={cn('grid gap-6', (mode === 'visual' || showFullDetails) ? 'lg:grid-cols-[1.25fr_1fr]' : 'lg:grid-cols-1')}>
+        {(mode === 'visual' || showFullDetails) && (
         <Card>
           <CardHeader>
             <CardTitle>2. Services, Skills &amp; Budget (Fully Editable)</CardTitle>
@@ -1254,6 +1286,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             </Button>
           </CardContent>
         </Card>
+        )}
 
         {/* Live Card Preview */}
         <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
@@ -1289,6 +1322,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           )}
         </div>
       </div>
+      )}
     </div>
   )
 }
