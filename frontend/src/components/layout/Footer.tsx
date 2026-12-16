@@ -5,6 +5,8 @@ import { Logo } from '@/components/common/Logo'
 import { Marquee } from '@/components/common/Marquee'
 import { Reveal } from '@/components/motion/Reveal'
 
+const CURRENT_YEAR = new Date().getFullYear()
+
 const columns = [
   {
     title: 'Platform',
@@ -104,7 +106,7 @@ export function Footer() {
         </div>
 
         <div className="relative flex flex-col items-start justify-between gap-3 px-6 py-6 text-xs text-white/40 sm:flex-row sm:items-center sm:px-12">
-          <p>© {new Date().getFullYear()} Proof2Pay Africa. Built for the entire continent.</p>
+          <p>© {CURRENT_YEAR} Proof2Pay Africa. Built for the entire continent.</p>
           <p>Pan-African · Local currencies & USD · Multi-language support coming</p>
         </div>
       </div>

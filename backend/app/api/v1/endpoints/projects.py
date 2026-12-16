@@ -6,8 +6,16 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
-from app.models.project import Project, ProjectApplication, ProjectDeliverable, ProjectEngagement
+from app.models.payment import Payment
+from app.models.project import (
+    Project,
+    ProjectApplication,
+    ProjectDeliverable,
+    ProjectEngagement,
+    ProjectMilestone,
+)
 from app.models.user import User
+from app.models.workflow import Submission
 from app.schemas.project import (
     ApplicationCreateRequest,
     ApplicationDecisionRequest,
@@ -313,10 +321,7 @@ def get_project_workspace(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    from app.models.payment import Payment
-    from app.models.project import ProjectMilestone
-    from app.models.workflow import Submission
-
+    """Return the consolidated project workspace (milestones, submissions, and payments)."""
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")

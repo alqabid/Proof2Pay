@@ -32,23 +32,19 @@ export function VerifyCertificatePage() {
 
   useEffect(() => {
     const code = (certificateNumber ?? '').trim()
-    setLookupInput(code)
-    if (!code) {
-      setCert(null)
-      setNotFound(false)
-      return
-    }
+    if (!code) return
 
     let cancelled = false
-    setLoading(true)
-    setNotFound(false)
 
-    apiClient
-      .get<VerifiedCertificate>(`/certificates/${encodeURIComponent(code)}`)
-      .then(({ data }) => {
+    const loadCertificate = async () => {
+      setLoading(true)
+      setNotFound(false)
+      try {
+        const { data } = await apiClient.get<VerifiedCertificate>(
+          `/certificates/${encodeURIComponent(code)}`,
+        )
         if (!cancelled) setCert(data)
-      })
-      .catch(() => {
+      } catch {
         const local = MOCK_PROOF_OF_WORK.find(
           (r) => r.certificate?.certificateNumber?.toLowerCase() === code.toLowerCase(),
         )
@@ -72,10 +68,12 @@ export function VerifyCertificatePage() {
             setNotFound(true)
           }
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false)
-      })
+      }
+    }
+
+    void loadCertificate()
 
     return () => {
       cancelled = true
