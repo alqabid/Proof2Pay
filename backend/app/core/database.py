@@ -96,7 +96,10 @@ def ensure_schema_columns() -> None:
             existing = {col["name"] for col in inspector.get_columns(table)}
             for col_name, col_ddl in columns:
                 if col_name not in existing:
-                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}"))
+                    if is_sqlite:
+                        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}"))
+                    else:
+                        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col_name} {col_ddl}"))
 
         if not is_sqlite and "conversations" in table_names:
             conn.execute(text("ALTER TABLE conversations ALTER COLUMN project_id DROP NOT NULL"))
