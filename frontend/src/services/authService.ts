@@ -122,6 +122,7 @@ export const authService = {
     role?: UserRole
     avatarUrl?: string
     accessToken?: string
+    createIfMissing?: boolean
   }): Promise<AuthResponse> {
     if (env.useMockData) {
       await delay(450)
@@ -148,6 +149,7 @@ export const authService = {
       role: payload.role ?? 'contributor',
       avatar_url: payload.avatarUrl,
       access_token: payload.accessToken,
+      create_if_missing: payload.createIfMissing ?? true,
     })
     return mapBackendAuth(data)
   },

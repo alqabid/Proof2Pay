@@ -16,7 +16,7 @@ import {
   User,
 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { Eyebrow } from '@/components/common/SectionHeading'
 import { GitHubIcon, GoogleIcon, LinkedInIcon, WhatsAppIcon } from '@/components/common/SocialIcons'
@@ -26,7 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { matchWorkFields, type WorkFieldOption } from '@/data/workFields'
-import { promptGoogleSignIn } from '@/lib/googleAuth'
+import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
 import { cn } from '@/lib/utils'
 import { authService } from '@/services/authService'
 import { contributorService } from '@/services/contributorService'
@@ -45,6 +45,8 @@ type Step1Values = z.infer<typeof step1Schema>
 
 export function SignupPage() {
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const redirectGoogleUser = (location.state as { googleUser?: GoogleAccountResult } | null)?.googleUser
   const initialRole = searchParams.get('role') === 'client' ? 'client' : 'contributor'
   const { signup, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
@@ -67,7 +69,7 @@ export function SignupPage() {
   const [displayAs, setDisplayAs] = useState<'company' | 'personal'>('company')
 
   // Step 2: Photo + Multi-Work Picker + LinkedIn/GitHub + CV Upload
-  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined)
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(redirectGoogleUser?.avatarUrl)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
 
@@ -93,6 +95,8 @@ export function SignupPage() {
     resolver: zodResolver(step1Schema),
     defaultValues: {
       role: initialRole,
+      fullName: redirectGoogleUser?.fullName ?? '',
+      email: redirectGoogleUser?.email ?? '',
       country: 'Ghana',
       city: 'Accra',
       whatsappNumber: '+233',

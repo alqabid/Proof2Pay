@@ -222,6 +222,11 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.email == email).first()
     if not user:
+        if not payload.create_if_missing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No Proof2Pay account found for this Google email yet.",
+            )
         resolved_name = full_name or email.split("@")[0]
         user = User(
             full_name=resolved_name,

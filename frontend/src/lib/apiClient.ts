@@ -1,9 +1,11 @@
 import axios from 'axios'
 import { env } from '@/lib/env'
 
+const PRODUCTION_FALLBACK_API = 'https://proof2pay-backend.onrender.com/api/v1'
+
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
-  timeout: 30000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -19,11 +21,23 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const config = error?.config as (typeof error.config & { _retriedFallback?: boolean }) | undefined
+    const isLocalhostApi = (config?.baseURL || env.apiBaseUrl).includes('localhost:8000')
+    const isNetworkError = error?.code === 'ERR_NETWORK' || error?.message === 'Network Error'
+
+    if (config && isLocalhostApi && isNetworkError && !config._retriedFallback) {
+      config._retriedFallback = true
+      config.baseURL = PRODUCTION_FALLBACK_API
+      return apiClient.request(config)
+    }
+
     const message =
       error?.response?.data?.detail ||
       error?.message ||
       'An unexpected network error occurred.'
-    return Promise.reject(new Error(message))
+    const wrapped = new Error(message) as Error & { status?: number }
+    wrapped.status = error?.response?.status
+    return Promise.reject(wrapped)
   }
 )

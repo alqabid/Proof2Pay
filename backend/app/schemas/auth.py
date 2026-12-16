@@ -27,6 +27,7 @@ class GoogleAuthRequest(BaseModel):
     avatar_url: str | None = None
     id_token: str | None = None
     access_token: str | None = None
+    create_if_missing: bool = True
 
 
 class LoginRequest(BaseModel):

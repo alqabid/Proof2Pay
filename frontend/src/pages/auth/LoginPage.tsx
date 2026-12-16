@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
-import { promptGoogleSignIn } from '@/lib/googleAuth'
+import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -24,6 +24,7 @@ export function LoginPage() {
   const { login, loginWithGoogle, switchDemoRole } = useAuth()
   const navigate = useNavigate()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [pendingGoogleUser, setPendingGoogleUser] = useState<GoogleAccountResult | null>(null)
   const [showPassword, setShowPassword] = useState(false)
 
   const {
@@ -68,6 +69,41 @@ export function LoginPage() {
           </div>
         )}
 
+        {pendingGoogleUser && (
+          <div className="rounded-2xl border border-forest-900/15 bg-sand p-4 text-left">
+            <div className="flex items-center gap-3">
+              {pendingGoogleUser.avatarUrl && (
+                <img
+                  src={pendingGoogleUser.avatarUrl}
+                  alt={pendingGoogleUser.fullName}
+                  className="h-10 w-10 rounded-full object-cover"
+                />
+              )}
+              <div>
+                <p className="text-xs font-semibold text-forest-950">
+                  We noticed you&apos;re new here, {pendingGoogleUser.fullName}
+                </p>
+                <p className="text-xs text-forest-700">
+                  No Proof2Pay account exists for {pendingGoogleUser.email} yet.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="mt-3 w-full"
+              onClick={() =>
+                navigate('/signup', {
+                  state: { googleUser: pendingGoogleUser },
+                })
+              }
+            >
+              Finish Creating Account with Google
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+
         <Button
           type="button"
           variant="outline"
@@ -75,16 +111,27 @@ export function LoginPage() {
           className="w-full justify-center gap-2.5 bg-white"
           onClick={async () => {
             setServerError(null)
+            setPendingGoogleUser(null)
             try {
               const googleUser = await promptGoogleSignIn()
-              const user = await loginWithGoogle({
-                email: googleUser.email,
-                fullName: googleUser.fullName,
-                avatarUrl: googleUser.avatarUrl,
-                accessToken: googleUser.accessToken,
-                role: 'contributor',
-              })
-              navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+              try {
+                const user = await loginWithGoogle({
+                  email: googleUser.email,
+                  fullName: googleUser.fullName,
+                  avatarUrl: googleUser.avatarUrl,
+                  accessToken: googleUser.accessToken,
+                  role: 'contributor',
+                  createIfMissing: false,
+                })
+                navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+              } catch (err) {
+                const status = (err as { status?: number })?.status
+                if (status === 404) {
+                  setPendingGoogleUser(googleUser)
+                } else {
+                  throw err
+                }
+              }
             } catch (err) {
               setServerError(err instanceof Error ? err.message : 'Google sign-in failed')
             }

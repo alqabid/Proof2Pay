@@ -14,6 +14,7 @@ interface AuthContextValue {
     role?: UserRole
     avatarUrl?: string
     accessToken?: string
+    createIfMissing?: boolean
   }) => Promise<User>
   switchDemoRole: (role: UserRole) => Promise<User>
   updateUser: (patch: Partial<User>) => void
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role?: UserRole
     avatarUrl?: string
     accessToken?: string
+    createIfMissing?: boolean
   }) => {
     setIsLoading(true)
     try {
