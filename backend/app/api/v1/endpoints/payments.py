@@ -11,6 +11,17 @@ from app.services.proof_of_work_service import PaymentService
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
 
+@router.get("", response_model=list[PaymentOut])
+def list_payments(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(Payment)
+    if current_user.role_name != "admin":
+        query = query.filter(Payment.payer_id == current_user.id)
+    return query.order_by(Payment.created_at.desc()).all()
+
+
 @router.post("/initialize", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
 def initialize_payment(
     payload: PaymentInitializeRequest,

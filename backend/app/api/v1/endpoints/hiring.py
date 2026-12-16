@@ -207,10 +207,24 @@ def update_application_status(
     payload: ApplicationStatusUpdateRequest,
     db: Session = Depends(get_db),
 ):
+    from app.models.communication import Notification
+
     app = db.get(JobApplication, application_id)
     if not app:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
     app.status = payload.status
+
+    vacancy = db.get(JobVacancy, app.vacancy_id)
+    if app.applicant_id and vacancy:
+        org = vacancy.company_name if vacancy.post_as == "company" and vacancy.company_name else vacancy.poster_name
+        db.add(
+            Notification(
+                user_id=app.applicant_id,
+                title=f"Application {payload.status.title()}: {vacancy.title}",
+                message=f"{org} updated your application status to {payload.status}.",
+            )
+        )
+
     db.commit()
     db.refresh(app)
     return {"id": app.id, "status": app.status}

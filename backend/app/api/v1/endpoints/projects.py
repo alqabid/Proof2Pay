@@ -305,3 +305,75 @@ def decide_application(
     db.commit()
     db.refresh(application)
     return application
+
+
+@router.get("/projects/{project_id}/workspace")
+def get_project_workspace(
+    project_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.payment import Payment
+    from app.models.project import ProjectMilestone
+    from app.models.workflow import Submission
+
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+
+    milestones = (
+        db.query(ProjectMilestone)
+        .filter(ProjectMilestone.project_id == project_id)
+        .order_by(ProjectMilestone.order_index.asc())
+        .all()
+    )
+    submissions = (
+        db.query(Submission)
+        .filter(Submission.project_id == project_id)
+        .order_by(Submission.created_at.desc())
+        .all()
+    )
+    payments = (
+        db.query(Payment)
+        .filter(Payment.project_id == project_id)
+        .order_by(Payment.created_at.desc())
+        .all()
+    )
+
+    return {
+        "project": _serialize_project(project, db),
+        "milestones": [
+            {
+                "id": m.id,
+                "title": m.title,
+                "description": m.description,
+                "due_date": m.due_date.isoformat() if m.due_date else None,
+                "status": m.status,
+                "order_index": m.order_index,
+            }
+            for m in milestones
+        ],
+        "submissions": [
+            {
+                "id": s.id,
+                "milestone_id": s.milestone_id,
+                "contributor_id": s.contributor_id,
+                "summary": s.summary,
+                "file_urls": s.file_urls or [],
+                "status": s.status,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+            }
+            for s in submissions
+        ],
+        "payments": [
+            {
+                "id": p.id,
+                "amount": float(p.amount),
+                "currency": p.currency,
+                "provider": p.provider,
+                "status": p.status,
+                "reference": p.provider_reference,
+            }
+            for p in payments
+        ],
+    }

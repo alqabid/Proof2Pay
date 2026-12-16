@@ -31,6 +31,7 @@ import { ContributorProfilePage } from '@/pages/profile/ContributorProfilePage'
 import { OpportunityDiscoveryPage } from '@/pages/projects/OpportunityDiscoveryPage'
 import { ProjectWorkspacePage } from '@/pages/projects/ProjectWorkspacePage'
 import { ProofOfWorkPage } from '@/pages/proof-of-work/ProofOfWorkPage'
+import { VerifyCertificatePage } from '@/pages/proof-of-work/VerifyCertificatePage'
 
 export function AppRouter() {
   return (
@@ -41,6 +42,8 @@ export function AppRouter() {
           <Route path="/opportunities" element={<OpportunityDiscoveryPage />} />
           <Route path="/hiring" element={<HiringPage />} />
           <Route path="/proof-of-work" element={<ProofOfWorkPage />} />
+          <Route path="/verify" element={<VerifyCertificatePage />} />
+          <Route path="/verify/:certificateNumber" element={<VerifyCertificatePage />} />
           <Route path="/contributors/:id" element={<ContributorProfilePage />} />
         </Route>
 
