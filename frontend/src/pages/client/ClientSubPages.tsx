@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
-import { Camera, CheckCircle2, Star } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Camera, CheckCircle2, Star, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
 import { EmptyState, LoadingState, StatusBadge } from '@/components/common/StateFeedback'
@@ -15,10 +16,12 @@ import { useMatchedContributors, usePayments, useProjects } from '@/hooks/useQue
 import { env } from '@/lib/env'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { communicationService } from '@/services/communicationService'
+import { projectService } from '@/services/projectService'
 
 export function ClientProjectsPage() {
   const { user } = useAuth()
   const { data: allProjects, isLoading } = useProjects()
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
 
   // Only show projects created by this client (never other people's jobs)
@@ -52,11 +55,27 @@ export function ClientProjectsPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {projects.map((p) => (
-            <ProjectCard
-              key={p.id}
-              project={p}
-              onViewDetails={() => navigate(`/workspace/${p.id}`)}
-            />
+            <div key={p.id} className="space-y-2">
+              <ProjectCard
+                project={p}
+                onViewDetails={() => navigate(`/workspace/${p.id}`)}
+              />
+              <div className="flex justify-end px-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    await projectService.deleteProject(p.id)
+                    await queryClient.invalidateQueries({ queryKey: ['projects'] })
+                  }}
+                  className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete Project
+                </Button>
+              </div>
+            </div>
           ))}
         </div>
       )}

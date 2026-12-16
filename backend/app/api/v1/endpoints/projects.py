@@ -280,6 +280,26 @@ def publish_project(
     return _serialize_project(project, db)
 
 
+@router.delete("/projects/{project_id}", status_code=status.HTTP_200_OK)
+def delete_project(
+    project_id: str,
+    current_user: User = Depends(require_roles("client", "admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Delete a project posted by the current client (including its deliverables and applications)."""
+    project = db.get(Project, project_id)
+    if not project or (project.client_id != current_user.id and current_user.role_name != "admin"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+
+    db.query(ProjectDeliverable).filter(ProjectDeliverable.project_id == project_id).delete()
+    db.query(ProjectMilestone).filter(ProjectMilestone.project_id == project_id).delete()
+    db.query(ProjectApplication).filter(ProjectApplication.project_id == project_id).delete()
+    db.query(ProjectEngagement).filter(ProjectEngagement.project_id == project_id).delete()
+    db.delete(project)
+    db.commit()
+    return {"deleted": project_id}
+
+
 @router.post(
     "/projects/{project_id}/apply",
     response_model=ApplicationOut,

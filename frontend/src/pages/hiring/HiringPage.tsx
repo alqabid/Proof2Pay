@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Plus,
   Search,
+  Trash2,
   Upload,
   UserCheck,
   Users,
@@ -404,9 +405,26 @@ export function HiringPage() {
                         <Users className="h-3.5 w-3.5" />
                         {v.applicantCount} applicant{v.applicantCount === 1 ? '' : 's'} · Review
                       </button>
-                      <Button size="sm" onClick={() => handleOpenApply(v)}>
-                        Apply for Role
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        {(!v.id.startsWith('vac-') || v.posterName === user?.fullName) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Delete job vacancy"
+                            onClick={async () => {
+                              await hiringService.deleteVacancy(v.id)
+                              setVacancies((prev) => prev.filter((item) => item.id !== v.id))
+                            }}
+                            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        )}
+                        <Button size="sm" onClick={() => handleOpenApply(v)}>
+                          Apply for Role
+                        </Button>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

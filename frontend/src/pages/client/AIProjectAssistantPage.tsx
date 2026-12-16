@@ -776,11 +776,24 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                 {included ? '✓ Included' : '+ Include'}
                               </button>
                             </div>
-                            <p className="mt-2 font-display text-sm font-semibold text-forest-950">
-                              {track.title}
-                            </p>
-                            <p className="mt-1 text-xs text-forest-700">{track.whySeparate}</p>
-                            <div className="mt-3 flex flex-wrap gap-1">
+                            <div className="mt-2.5 space-y-1">
+                              <Label className="text-[10px] text-forest-700/70">Project Title (editable)</Label>
+                              <Input
+                                value={track.title}
+                                onChange={(e) =>
+                                  setEditableTracks((prev) =>
+                                    prev.map((item) =>
+                                      item.trackId === track.trackId
+                                        ? { ...item, title: e.target.value }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="h-9 text-xs font-semibold text-forest-950"
+                              />
+                            </div>
+                            <p className="mt-1.5 text-xs text-forest-700">{track.whySeparate}</p>
+                            <div className="mt-2.5 flex flex-wrap gap-1">
                               {track.services.map((s) => (
                                 <span
                                   key={s}
@@ -790,9 +803,44 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                 </span>
                               ))}
                             </div>
-                            <p className="mt-3 text-xs font-semibold text-forest-900">
-                              {formatCurrency(track.budgetMin, currency)} – {formatCurrency(track.budgetMax, currency)} · {track.durationWeeks} wks
-                            </p>
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              <div>
+                                <Label className="text-[10px] text-forest-700/70">Min ({currency})</Label>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  value={track.budgetMin}
+                                  onChange={(e) =>
+                                    setEditableTracks((prev) =>
+                                      prev.map((item) =>
+                                        item.trackId === track.trackId
+                                          ? { ...item, budgetMin: Number(e.target.value) || 0 }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  className="mt-0.5 h-8 text-xs font-semibold"
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-[10px] text-forest-700/70">Max ({currency})</Label>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  value={track.budgetMax}
+                                  onChange={(e) =>
+                                    setEditableTracks((prev) =>
+                                      prev.map((item) =>
+                                        item.trackId === track.trackId
+                                          ? { ...item, budgetMax: Number(e.target.value) || 0 }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  className="mt-0.5 h-8 text-xs font-semibold"
+                                />
+                              </div>
+                            </div>
                           </div>
                         )
                       })}
@@ -1212,7 +1260,33 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-forest-700/65">
             Live Preview (How Talent Sees It)
           </p>
-          <ProjectCard project={previewProject} />
+          {mode === 'ai' && editableTracks.filter((t) => selectedTrackIds.includes(t.trackId)).length > 1 ? (
+            <div className="space-y-4">
+              {editableTracks
+                .filter((t) => selectedTrackIds.includes(t.trackId))
+                .map((track) => (
+                  <ProjectCard
+                    key={track.trackId}
+                    project={{
+                      ...previewProject,
+                      id: `preview-${track.trackId}`,
+                      category: track.category,
+                      title: track.title || previewProject.title,
+                      overview: track.overview,
+                      services: track.services,
+                      requiredSkills: track.requiredSkills,
+                      deliverables: track.deliverables,
+                      budgetMin: track.budgetMin,
+                      budgetMax: track.budgetMax,
+                      currency,
+                      durationWeeks: track.durationWeeks,
+                    }}
+                  />
+                ))}
+            </div>
+          ) : (
+            <ProjectCard project={previewProject} />
+          )}
         </div>
       </div>
     </div>

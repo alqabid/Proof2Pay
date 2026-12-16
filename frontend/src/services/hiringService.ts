@@ -371,4 +371,12 @@ export const hiringService = {
       await apiClient.patch(`/hiring/applications/${applicationId}`, { status })
     }
   },
+
+  async deleteVacancy(vacancyId: string): Promise<void> {
+    const local = getLocal<JobVacancy>(LOCAL_VACANCIES_KEY).filter((v) => v.id !== vacancyId)
+    saveLocal(LOCAL_VACANCIES_KEY, local)
+    if (!env.useMockData && !vacancyId.startsWith('vac-')) {
+      await apiClient.delete(`/hiring/vacancies/${vacancyId}`)
+    }
+  },
 }

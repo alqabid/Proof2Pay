@@ -236,3 +236,22 @@ def update_application_status(
     db.commit()
     db.refresh(app)
     return ApplicationStatusOut(id=app.id, status=app.status)
+
+
+@router.delete("/vacancies/{vacancy_id}", status_code=status.HTTP_200_OK)
+def delete_vacancy(
+    vacancy_id: str,
+    current_user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Delete a job vacancy and its applications."""
+    vacancy = db.get(JobVacancy, vacancy_id)
+    if not vacancy:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job vacancy not found")
+    if vacancy.poster_id and current_user and vacancy.poster_id != current_user.id and current_user.role_name != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to delete this vacancy")
+
+    db.query(JobApplication).filter(JobApplication.vacancy_id == vacancy_id).delete()
+    db.delete(vacancy)
+    db.commit()
+    return {"deleted": vacancy_id}

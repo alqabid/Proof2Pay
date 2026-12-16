@@ -225,6 +225,23 @@ export const projectService = {
     }
   },
 
+  async deleteProject(projectId: string): Promise<void> {
+    const localIdx = MOCK_PROJECTS.findIndex((p) => p.id === projectId)
+    if (localIdx !== -1) MOCK_PROJECTS.splice(localIdx, 1)
+    try {
+      const saved = getLocalProjects().filter((p) => p.id !== projectId)
+      localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(saved))
+    } catch {
+      // ignore storage errors
+    }
+
+    const token = localStorage.getItem('p2p_access_token')
+    const isDemoSession = env.useMockData || !token || token === 'mock-jwt-token-proof2pay'
+    if (!isDemoSession && !projectId.startsWith('proj-')) {
+      await apiClient.delete(`/projects/${projectId}`)
+    }
+  },
+
   async listApplications(): Promise<ProjectApplication[]> {
     if (env.useMockData) {
       await delay(250)
