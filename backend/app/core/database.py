@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
@@ -60,3 +60,43 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def ensure_schema_columns() -> None:
+    """Idempotently add newly introduced columns to existing SQLite/Postgres tables."""
+    inspector = inspect(engine)
+    table_names = set(inspector.get_table_names())
+
+    migrations: dict[str, list[tuple[str, str]]] = {
+        "users": [
+            ("kyc_status", "VARCHAR(24) DEFAULT 'unverified'"),
+            ("kyc_provider", "VARCHAR(32)"),
+            ("kyc_country", "VARCHAR(80)"),
+            ("kyc_id_type", "VARCHAR(64)"),
+        ],
+        "payments": [
+            ("escrow_status", "VARCHAR(32) DEFAULT 'initialized'"),
+            ("payout_channel", "VARCHAR(32)"),
+            ("payout_destination", "VARCHAR(160)"),
+            ("checkout_url", "TEXT"),
+        ],
+        "conversations": [
+            ("vacancy_id", "VARCHAR"),
+        ],
+        "messages": [
+            ("message_type", "VARCHAR(32) DEFAULT 'text'"),
+            ("action_label", "VARCHAR(120)"),
+        ],
+    }
+
+    with engine.begin() as conn:
+        for table, columns in migrations.items():
+            if table not in table_names:
+                continue
+            existing = {col["name"] for col in inspector.get_columns(table)}
+            for col_name, col_ddl in columns:
+                if col_name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_ddl}"))
+
+        if not is_sqlite and "conversations" in table_names:
+            conn.execute(text("ALTER TABLE conversations ALTER COLUMN project_id DROP NOT NULL"))
