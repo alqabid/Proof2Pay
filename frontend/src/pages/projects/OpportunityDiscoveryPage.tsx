@@ -34,6 +34,8 @@ export function OpportunityDiscoveryPage() {
   const [skill, setSkill] = useState('')
   const [maxBudget, setMaxBudget] = useState<string>('')
   const [maxWeeks, setMaxWeeks] = useState<string>('')
+  const [sortBy, setSortBy] = useState<'newest' | 'budget_high' | 'fastest'>('newest')
+  const [visibleCount, setVisibleCount] = useState(6)
 
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [applyingProject, setApplyingProject] = useState<Project | null>(null)
@@ -77,10 +79,10 @@ export function OpportunityDiscoveryPage() {
   return (
     <div className="pb-20">
       <PageHeroHeader
-        badge="Open African SME Briefs"
-        title="Real work."
-        highlight="Zero CV gates."
-        description="Every brief below starts from an actual business need, structured with clear deliverables, indicative local budgets, and milestone sign-off."
+        badge="Scoped Milestone Projects"
+        title="Deliver real work."
+        highlight="Get paid with proof."
+        description="Scoped, milestone-paid projects posted by African businesses (often created with Post with AI). Deliver work, get paid via Paystack, and earn a verified Proof of Work certificate."
         image={personaKojoImg}
         imageAlt="Young African developer working on a laptop"
         footer={
@@ -122,26 +124,39 @@ export function OpportunityDiscoveryPage() {
 
       <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
         {/* Category Pills */}
-        <div className="mb-8 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/10 bg-white/60 px-3.5 py-1.5 text-xs font-semibold text-forest-800 backdrop-blur">
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Category
-          </span>
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={cn(
-                'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300',
-                category === cat
-                  ? 'pill-glass-3d text-lime'
-                  : 'glass text-forest-800 hover:bg-white'
-              )}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Category + Sort bar */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/10 bg-white/60 px-3.5 py-1.5 text-xs font-semibold text-forest-800 backdrop-blur">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Category
+            </span>
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={cn(
+                  'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300',
+                  category === cat
+                    ? 'bg-forest-900 text-lime shadow-sm'
+                    : 'glass text-forest-800 hover:bg-white'
+                )}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Sort projects"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'newest' | 'budget_high' | 'fastest')}
+            className="h-9 rounded-full border border-forest-900/15 bg-white px-3.5 text-xs font-semibold text-forest-900 focus:outline-none"
+          >
+            <option value="newest">Sort: Newest</option>
+            <option value="budget_high">Sort: Highest Budget</option>
+            <option value="fastest">Sort: Shortest Timeline</option>
+          </select>
         </div>
 
         {/* Results */}
@@ -163,16 +178,32 @@ export function OpportunityDiscoveryPage() {
             }}
           />
         ) : (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project, i) => (
-              <Reveal key={project.id} delay={(i % 6) * 70}>
-                <ProjectCard
-                  project={project}
-                  onViewDetails={setSelectedProject}
-                  onApply={handleOpenApply}
-                />
-              </Reveal>
-            ))}
+          <div className="space-y-8">
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {[...projects]
+                .sort((a, b) => {
+                  if (sortBy === 'budget_high') return b.budgetMax - a.budgetMax
+                  if (sortBy === 'fastest') return a.durationWeeks - b.durationWeeks
+                  return b.createdAt.localeCompare(a.createdAt)
+                })
+                .slice(0, visibleCount)
+                .map((project, i) => (
+                  <Reveal key={project.id} delay={(i % 6) * 70}>
+                    <ProjectCard
+                      project={project}
+                      onViewDetails={setSelectedProject}
+                      onApply={handleOpenApply}
+                    />
+                  </Reveal>
+                ))}
+            </div>
+            {projects.length > visibleCount && (
+              <div className="flex justify-center">
+                <Button variant="outline" onClick={() => setVisibleCount((c) => c + 6)}>
+                  Load More Projects ({projects.length - visibleCount} remaining)
+                </Button>
+              </div>
+            )}
           </div>
         )}
 

@@ -226,10 +226,10 @@ export function HiringPage() {
   return (
     <div className="pb-20">
       <PageHeroHeader
-        badge="Pan-African Hiring & Job Vacancies"
+        badge="Pan-African Job Board"
         title="Hire great people."
         highlight="Post a job vacancy."
-        description="Companies, small businesses, and individuals across all 54 African nations can post open roles with clear requirements, and candidates can apply directly."
+        description="Ongoing full-time, part-time, and contract roles posted by companies and founders across Africa. Looking for scoped milestone work instead? Browse Projects."
         image={heroConsultationImg}
         imageAlt="African business team reviewing hiring candidates"
         footer={
@@ -345,7 +345,14 @@ export function HiringPage() {
                           </p>
                         </div>
                       </div>
-                      <Badge variant="dark">{v.employmentType}</Badge>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {v.id.startsWith('vac-') && (
+                          <Badge variant="outline" className="text-[10px]">
+                            Sample
+                          </Badge>
+                        )}
+                        <Badge variant="dark">{v.employmentType}</Badge>
+                      </div>
                     </div>
 
                     <div>
