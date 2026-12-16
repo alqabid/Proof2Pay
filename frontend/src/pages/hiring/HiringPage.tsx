@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
+  Award,
   Briefcase,
   Building2,
   CheckCircle2,
   MapPin,
+  MessageSquare,
   Plus,
   Search,
+  Upload,
   UserCheck,
   Users,
   X,
@@ -30,6 +34,7 @@ import {
   type JobVacancy,
   type VacancyApplication,
 } from '@/services/hiringService'
+import { storageService } from '@/services/storageService'
 
 const EMPLOYMENT_TYPES = ['All', 'Full-time', 'Part-time', 'Contract', 'Internship']
 const WORK_MODES = ['All', 'Remote', 'Hybrid', 'On-site']
@@ -88,6 +93,7 @@ export function HiringPage() {
     user ? `${user.city}, ${user.country}` : ''
   )
   const [appPortfolio, setAppPortfolio] = useState('')
+  const [uploadingCv, setUploadingCv] = useState(false)
   const [appCover, setAppCover] = useState('')
   const [submittingApp, setSubmittingApp] = useState(false)
   const [appSuccess, setAppSuccess] = useState(false)
@@ -96,6 +102,7 @@ export function HiringPage() {
   const [reviewingVacancy, setReviewingVacancy] = useState<JobVacancy | null>(null)
   const [applicants, setApplicants] = useState<VacancyApplication[]>([])
   const [loadingApps, setLoadingApps] = useState(false)
+  const [pipelineFilter, setPipelineFilter] = useState<'all' | 'pending' | 'shortlisted' | 'hired'>('all')
 
   useEffect(() => {
     hiringService
@@ -746,13 +753,35 @@ export function HiringPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-1">
-                <Label>Portfolio / GitHub / CV Link (optional)</Label>
-                <Input
-                  value={appPortfolio}
-                  onChange={(e) => setAppPortfolio(e.target.value)}
-                  placeholder="https://..."
-                />
+              <div className="space-y-1.5">
+                <Label>Portfolio / GitHub / CV Link or File Upload (optional)</Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={appPortfolio}
+                    onChange={(e) => setAppPortfolio(e.target.value)}
+                    placeholder="https://... or upload CV"
+                  />
+                  <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-forest-900/15 bg-white px-4 text-xs font-semibold text-forest-900 hover:bg-sand">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingCv ? 'Uploading...' : 'Upload CV'}
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        setUploadingCv(true)
+                        try {
+                          const res = await storageService.uploadFile(file, 'cvs')
+                          setAppPortfolio(res.url)
+                        } finally {
+                          setUploadingCv(false)
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div className="space-y-1">
                 <Label>Why are you a great fit? *</Label>
@@ -786,34 +815,94 @@ export function HiringPage() {
             </p>
           ) : (
             <div className="space-y-3 pt-2">
-              {applicants.map((app) => (
+              <div className="flex flex-wrap gap-1.5">
+                {(['all', 'pending', 'shortlisted', 'hired'] as const).map((stage) => {
+                  const count =
+                    stage === 'all'
+                      ? applicants.length
+                      : applicants.filter((a) => a.status === stage).length
+                  return (
+                    <button
+                      key={stage}
+                      type="button"
+                      onClick={() => setPipelineFilter(stage)}
+                      className={cn(
+                        'cursor-pointer rounded-full px-3 py-1 text-xs font-semibold capitalize transition-colors',
+                        pipelineFilter === stage
+                          ? 'bg-forest-900 text-lime'
+                          : 'bg-sand text-forest-700 hover:bg-forest-900/10',
+                      )}
+                    >
+                      {stage} ({count})
+                    </button>
+                  )
+                })}
+              </div>
+              {applicants
+                .filter((a) => pipelineFilter === 'all' || a.status === pipelineFilter)
+                .map((app) => (
                 <div key={app.id} className="rounded-2xl border border-forest-900/10 bg-sand/50 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-display text-sm font-semibold text-forest-900">
-                        {app.applicantName}
-                      </p>
-                      <p className="text-xs text-forest-700/70">
-                        {app.applicantEmail}
-                        {app.applicantPhone ? ` · ${app.applicantPhone}` : ''}
-                        {app.location ? ` · ${app.location}` : ''}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      {app.applicantAvatarUrl ? (
+                        <img
+                          src={app.applicantAvatarUrl}
+                          alt={app.applicantName}
+                          className="h-11 w-11 rounded-full object-cover object-top ring-2 ring-forest-900/10"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-forest-900 font-display text-sm font-bold text-lime">
+                          {app.applicantName
+                            .split(' ')
+                            .slice(0, 2)
+                            .map((n) => n[0])
+                            .join('')}
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-display text-sm font-semibold text-forest-900">
+                            {app.applicantName}
+                          </p>
+                          {(app.applicantVerifiedPowCount ?? 0) > 0 && (
+                            <Badge variant="default" className="gap-1 text-[10px]">
+                              <Award className="h-3 w-3" />
+                              {app.applicantVerifiedPowCount} Verified PoW
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-forest-700/70">
+                          {app.applicantEmail}
+                          {app.applicantPhone ? ` · ${app.applicantPhone}` : ''}
+                          {app.location ? ` · ${app.location}` : ''}
+                        </p>
+                      </div>
                     </div>
                     <Badge variant={app.status === 'hired' ? 'default' : 'outline'}>
                       {app.status}
                     </Badge>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-forest-800">{app.coverNote}</p>
-                  {app.portfolioOrCvUrl && (
-                    <a
-                      href={app.portfolioOrCvUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 inline-block text-xs font-semibold text-forest-900 underline"
-                    >
-                      View Portfolio / CV
-                    </a>
-                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    {app.portfolioOrCvUrl && (
+                      <a
+                        href={app.portfolioOrCvUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block text-xs font-semibold text-forest-900 underline"
+                      >
+                        View Portfolio / CV
+                      </a>
+                    )}
+                    {app.applicantId && (
+                      <Link
+                        to={`/contributors/${app.applicantId}`}
+                        className="text-xs font-semibold text-forest-800 underline"
+                      >
+                        View Talent Profile
+                      </Link>
+                    )}
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button
                       size="sm"
@@ -828,6 +917,12 @@ export function HiringPage() {
                     >
                       Hire Candidate
                     </Button>
+                    <Link to="/client/messages">
+                      <Button size="sm" variant="ghost">
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        Message
+                      </Button>
+                    </Link>
                   </div>
                 </div>
               ))}

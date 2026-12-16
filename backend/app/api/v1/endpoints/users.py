@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
+from app.services.auth_providers import submit_kyc_check
 from app.models.skill import ContributorSkill, Skill
 from app.models.user import ClientProfile, ContributorProfile, User
 from app.schemas.auth import UserOut
@@ -91,6 +92,7 @@ def _serialize_user_out(user: User) -> UserOut:
         whatsapp_number=user.whatsapp_number,
         whatsapp_verified=user.whatsapp_verified,
         email_verified=user.email_verified,
+        kyc_status=user.kyc_status,
         business_name=cp.business_name if cp else None,
         display_as=cp.display_as if cp else "company",
     )
@@ -323,3 +325,29 @@ def preview_work_link(payload: LinkPreviewRequest):
         description=description,
         image_url=image_url,
     )
+
+
+@router.post("/users/me/kyc", response_model=UserOut)
+def submit_my_kyc(
+    country: str = Form(...),
+    id_type: str = Form(...),
+    id_number: str = Form(...),
+    provider: str = Form(default="smile_id"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Submit Pan-African identity verification (Smile ID / Dojah)."""
+    status_result = submit_kyc_check(
+        user_id=current_user.id,
+        country=country,
+        id_type=id_type,
+        id_number=id_number,
+        provider=provider,
+    )
+    current_user.kyc_status = status_result
+    current_user.kyc_provider = provider
+    current_user.kyc_country = country
+    current_user.kyc_id_type = id_type
+    db.commit()
+    db.refresh(current_user)
+    return _serialize_user_out(current_user)

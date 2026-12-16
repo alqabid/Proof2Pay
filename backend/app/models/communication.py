@@ -1,3 +1,5 @@
+from typing import Optional
+
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -8,7 +10,8 @@ from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
 class Conversation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "conversations"
 
-    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True, nullable=False)
+    project_id: Mapped[Optional[str]] = mapped_column(ForeignKey("projects.id"), index=True, nullable=True)
+    vacancy_id: Mapped[Optional[str]] = mapped_column(ForeignKey("job_vacancies.id"), index=True, nullable=True)
 
 
 class Message(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -19,6 +22,8 @@ class Message(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     sender_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    message_type: Mapped[str] = mapped_column(String(32), default="text")
+    action_label: Mapped[Optional[str]] = mapped_column(String(120))
 
 
 class Notification(Base, UUIDPrimaryKeyMixin, TimestampMixin):

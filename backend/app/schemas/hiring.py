@@ -68,9 +68,12 @@ class VacancyApplicationOut(BaseModel):
 
     id: str
     vacancy_id: str
+    applicant_id: str | None = None
     applicant_name: str
     applicant_email: str
     applicant_phone: str | None = None
+    applicant_avatar_url: str | None = None
+    applicant_verified_pow_count: int = 0
     location: str = ""
     portfolio_or_cv_url: str | None = None
     cover_note: str

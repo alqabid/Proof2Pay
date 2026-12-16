@@ -72,6 +72,9 @@ class PaymentOut(BaseModel):
     amount: float
     currency: str
     status: str
+    escrow_status: str = "initialized"
+    payout_channel: str | None = None
+    checkout_url: str | None = None
     provider_reference: str | None = None
 
     model_config = {"from_attributes": True}

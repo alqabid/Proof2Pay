@@ -60,6 +60,19 @@ class Settings(BaseSettings):
     paystack_webhook_secret: str = ""
     flutterwave_secret_key: str = ""
 
+    google_client_id: str = ""
+    resend_api_key: str = ""
+    resend_from_email: str = "Proof2Pay Africa <no-reply@proof2pay.africa>"
+
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = "proof2pay-files"
+
+    smile_id_partner_id: str = ""
+    smile_id_api_key: str = ""
+    dojah_app_id: str = ""
+    dojah_api_key: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

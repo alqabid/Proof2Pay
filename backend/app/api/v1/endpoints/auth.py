@@ -17,6 +17,7 @@ from app.core.security import (
 )
 from app.models.skill import ContributorSkill, Skill
 from app.models.user import ClientProfile, ContributorProfile, User, UserSession, WhatsAppOTP
+from app.services.auth_providers import send_transactional_email, verify_google_id_token
 from app.schemas.auth import (
     GoogleAuthRequest,
     LoginRequest,
@@ -191,20 +192,37 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/google", response_model=TokenResponse)
 def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email).first()
+    email = str(payload.email).lower() if payload.email else ""
+    full_name = payload.full_name or ""
+    avatar_url = payload.avatar_url
+
+    if payload.id_token:
+        try:
+            identity = verify_google_id_token(payload.id_token)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+        email = identity.email
+        full_name = identity.full_name
+        avatar_url = identity.avatar_url or avatar_url
+
+    if not email:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Google email or id_token is required")
+
+    user = db.query(User).filter(User.email == email).first()
     if not user:
+        resolved_name = full_name or email.split("@")[0]
         user = User(
-            full_name=payload.full_name,
-            email=payload.email,
+            full_name=resolved_name,
+            email=email,
             hashed_password=hash_password(uuid.uuid4().hex),
             role_name=payload.role,
-            avatar_url=payload.avatar_url,
+            avatar_url=avatar_url,
             email_verified=True,
         )
         db.add(user)
         db.flush()
         if payload.role == "client":
-            db.add(ClientProfile(user_id=user.id, business_name=f"{payload.full_name}'s Business"))
+            db.add(ClientProfile(user_id=user.id, business_name=f"{resolved_name}'s Business"))
         else:
             db.add(ContributorProfile(user_id=user.id))
         db.commit()
@@ -271,9 +289,20 @@ class VerifyEmailRequest(BaseModel):
 def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
     reset_token = create_access_token(user.id, user.role_name) if user else None
+    email_dispatched = False
+    if user and reset_token:
+        email_dispatched = send_transactional_email(
+            to_email=user.email,
+            subject="Reset your Proof2Pay Africa password",
+            html_body=(
+                f"<p>Hello {user.full_name},</p>"
+                f"<p>Use this token to reset your Proof2Pay password: <code>{reset_token}</code></p>"
+            ),
+        )
     return {
         "message": f"If an account exists for {payload.email}, a password reset link has been sent.",
-        "reset_token": reset_token,
+        "email_dispatched": email_dispatched,
+        "reset_token": None if email_dispatched else reset_token,
     }
 
 

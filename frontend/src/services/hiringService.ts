@@ -33,9 +33,12 @@ export interface JobVacancy {
 export interface VacancyApplication {
   id: string
   vacancyId: string
+  applicantId?: string | null
   applicantName: string
   applicantEmail: string
   applicantPhone?: string | null
+  applicantAvatarUrl?: string | null
+  applicantVerifiedPowCount?: number
   location: string
   portfolioOrCvUrl?: string | null
   coverNote: string
@@ -198,9 +201,12 @@ function mapBackendApp(raw: any): VacancyApplication {
   return {
     id: raw.id,
     vacancyId: raw.vacancy_id,
+    applicantId: raw.applicant_id ?? null,
     applicantName: raw.applicant_name,
     applicantEmail: raw.applicant_email,
     applicantPhone: raw.applicant_phone,
+    applicantAvatarUrl: raw.applicant_avatar_url ?? null,
+    applicantVerifiedPowCount: raw.applicant_verified_pow_count ?? 0,
     location: raw.location || '',
     portfolioOrCvUrl: raw.portfolio_or_cv_url,
     coverNote: raw.cover_note,

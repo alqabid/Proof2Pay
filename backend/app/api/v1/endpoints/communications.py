@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.models.communication import Conversation, Message, Notification, Review
+from app.models.hiring import JobApplication, JobVacancy
 from app.models.project import Project
 from app.models.user import User
 
@@ -14,6 +15,8 @@ router = APIRouter(tags=["Communications, Notifications & Reviews"])
 
 class MessageCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    message_type: str = "text"
+    action_label: str | None = None
 
 
 class ReviewCreateRequest(BaseModel):
@@ -28,14 +31,15 @@ def list_conversations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return project conversations and messages for the current user."""
+    """Return project and hiring conversations and messages for the current user."""
     convs = db.query(Conversation).order_by(Conversation.created_at.desc()).all()
     results = []
     for conv in convs:
-        project = db.get(Project, conv.project_id)
-        if not project:
+        project = db.get(Project, conv.project_id) if conv.project_id else None
+        vacancy = db.get(JobVacancy, conv.vacancy_id) if conv.vacancy_id else None
+        if not project and not vacancy:
             continue
-        # Show conversations for projects owned by this user or where they participated
+
         msgs = (
             db.query(Message)
             .filter(Message.conversation_id == conv.id)
@@ -43,12 +47,33 @@ def list_conversations(
             .all()
         )
         participant_ids = {m.sender_id for m in msgs}
-        if project.client_id != current_user.id and current_user.id not in participant_ids:
-            continue
 
-        client_user = db.get(User, project.client_id)
+        if project:
+            if project.client_id != current_user.id and current_user.id not in participant_ids:
+                continue
+            owner_id = project.client_id
+            thread_title = project.title
+            default_biz = "Project Team"
+        else:
+            assert vacancy is not None
+            is_applicant = (
+                db.query(JobApplication)
+                .filter(
+                    JobApplication.vacancy_id == vacancy.id,
+                    JobApplication.applicant_id == current_user.id,
+                )
+                .first()
+                is not None
+            )
+            if vacancy.poster_id != current_user.id and not is_applicant and current_user.id not in participant_ids:
+                continue
+            owner_id = vacancy.poster_id
+            thread_title = f"Hiring: {vacancy.title}"
+            default_biz = vacancy.company_name or vacancy.poster_name
+
+        owner_user = db.get(User, owner_id) if owner_id else None
         other_sender_id = next((sid for sid in participant_ids if sid != current_user.id), None)
-        other_user = db.get(User, other_sender_id) if other_sender_id else client_user
+        other_user = db.get(User, other_sender_id) if other_sender_id else owner_user
 
         serialized_msgs = []
         for m in msgs:
@@ -60,6 +85,8 @@ def list_conversations(
                     "sender_role": "me" if m.sender_id == current_user.id else "them",
                     "sender_name": "You" if m.sender_id == current_user.id else (sender.full_name if sender else "Member"),
                     "text": m.content,
+                    "message_type": m.message_type or "text",
+                    "action_label": m.action_label,
                     "time": m.created_at.strftime("%b %d, %I:%M %p") if isinstance(m.created_at, datetime) else "Just now",
                 }
             )
@@ -67,12 +94,13 @@ def list_conversations(
         results.append(
             {
                 "id": conv.id,
-                "project_id": project.id,
-                "project_title": project.title,
-                "counterparty_name": other_user.full_name if other_user and other_user.id != current_user.id else (project.client_business or "Project Team"),
-                "counterparty_role": "Client" if other_user and other_user.id == project.client_id else "Contributor",
-                "counterparty_avatar": other_user.avatar_url if other_user else None,
-                "location": f"{other_user.city}, {other_user.country}" if other_user else "Africa",
+                "project_id": project.id if project else vacancy.id,
+                "thread_kind": "project" if project else "hiring",
+                "project_title": thread_title,
+                "counterparty_name": other_user.full_name if other_user and other_user.id != current_user.id else default_biz,
+                "counterparty_role": "Client" if (other_user and other_user.id == owner_id) else "Contributor",
+                "counterparty_avatar": other_user.avatar_url if other_user else (vacancy.poster_avatar_url if vacancy else None),
+                "location": f"{other_user.city}, {other_user.country}" if other_user else (vacancy.location if vacancy else "Africa"),
                 "unread": 0,
                 "messages": serialized_msgs,
             }
@@ -95,6 +123,8 @@ def send_message(
         conversation_id=conversation_id,
         sender_id=current_user.id,
         content=payload.content.strip(),
+        message_type=payload.message_type,
+        action_label=payload.action_label,
     )
     db.add(msg)
     db.commit()
@@ -105,6 +135,8 @@ def send_message(
         "sender_role": "me",
         "sender_name": current_user.full_name,
         "text": msg.content,
+        "message_type": msg.message_type or "text",
+        "action_label": msg.action_label,
         "time": msg.created_at.strftime("%I:%M %p") if isinstance(msg.created_at, datetime) else "Just now",
     }
 

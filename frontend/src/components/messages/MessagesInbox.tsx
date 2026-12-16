@@ -18,6 +18,8 @@ interface ChatMessage {
   senderRole: 'me' | 'them'
   senderName: string
   text: string
+  messageType?: 'text' | 'shortlist' | 'interview' | 'offer' | 'escrow' | 'deliverable'
+  actionLabel?: string | null
   time: string
 }
 
@@ -440,10 +442,20 @@ export function MessagesInbox() {
                       className={cn(
                         'max-w-[80%] rounded-[20px] px-4 py-3 text-sm leading-relaxed',
                         isMe
-                          ? 'pill-glass-3d text-lime'
-                          : 'border border-forest-900/10 bg-white/80 text-forest-900 shadow-sm'
+                          ? 'bg-forest-900 text-white shadow-sm'
+                          : 'border border-forest-900/10 bg-white/85 text-forest-900 shadow-sm'
                       )}
                     >
+                      {msg.actionLabel && (
+                        <span
+                          className={cn(
+                            'mb-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                            isMe ? 'bg-lime text-forest-950' : 'bg-forest-900/10 text-forest-900'
+                          )}
+                        >
+                          {msg.actionLabel}
+                        </span>
+                      )}
                       <p className={cn(isMe ? 'text-white' : 'text-forest-900')}>{msg.text}</p>
                     </div>
                     <span className="mt-1 inline-flex items-center gap-1 px-1 text-[11px] text-forest-700/55">

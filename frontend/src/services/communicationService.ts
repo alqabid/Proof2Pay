@@ -7,12 +7,15 @@ export interface InboxMessage {
   senderRole: 'me' | 'them'
   senderName: string
   text: string
+  messageType?: 'text' | 'shortlist' | 'interview' | 'offer' | 'escrow' | 'deliverable'
+  actionLabel?: string | null
   time: string
 }
 
 export interface InboxConversation {
   id: string
   projectId: string
+  threadKind?: 'project' | 'hiring'
   projectTitle: string
   counterpartyName: string
   counterpartyRole: string
@@ -68,6 +71,8 @@ export const communicationService = {
         senderRole: m.sender_role,
         senderName: m.sender_name,
         text: m.text,
+        messageType: ((m as { message_type?: string }).message_type as InboxMessage['messageType']) || 'text',
+        actionLabel: (m as { action_label?: string | null }).action_label ?? null,
         time: m.time,
       })),
     }))

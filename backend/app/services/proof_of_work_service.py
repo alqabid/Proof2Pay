@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import uuid
 
+import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -107,6 +108,50 @@ class PaymentService:
         if existing:
             return existing
 
+        settings = get_settings()
+        reference = f"p2p_{provider}_{uuid.uuid4().hex[:12]}"
+        checkout_url: str | None = None
+
+        if provider == "paystack" and settings.paystack_secret_key:
+            try:
+                payer = db.get(User, payer_id)
+                resp = httpx.post(
+                    "https://api.paystack.co/transaction/initialize",
+                    headers={"Authorization": f"Bearer {settings.paystack_secret_key}"},
+                    json={
+                        "email": payer.email if payer else "client@proof2pay.africa",
+                        "amount": int(round(amount * 100)),
+                        "currency": currency.upper(),
+                        "reference": reference,
+                    },
+                    timeout=10.0,
+                )
+                if resp.status_code == 200:
+                    data = resp.json().get("data", {})
+                    checkout_url = data.get("authorization_url")
+                    reference = data.get("reference") or reference
+            except httpx.HTTPError:
+                pass
+        elif provider == "flutterwave" and settings.flutterwave_secret_key:
+            try:
+                payer = db.get(User, payer_id)
+                resp = httpx.post(
+                    "https://api.flutterwave.com/v3/payments",
+                    headers={"Authorization": f"Bearer {settings.flutterwave_secret_key}"},
+                    json={
+                        "tx_ref": reference,
+                        "amount": amount,
+                        "currency": currency.upper(),
+                        "customer": {"email": payer.email if payer else "client@proof2pay.africa"},
+                        "redirect_url": "https://proof2pay.vercel.app/client/payments",
+                    },
+                    timeout=10.0,
+                )
+                if resp.status_code in (200, 201):
+                    checkout_url = resp.json().get("data", {}).get("link")
+            except httpx.HTTPError:
+                pass
+
         payment = Payment(
             project_id=project_id,
             payer_id=payer_id,
@@ -114,8 +159,10 @@ class PaymentService:
             amount=amount,
             currency=currency,
             idempotency_key=idempotency_key,
-            provider_reference=f"p2p_{provider}_{uuid.uuid4().hex[:12]}",
+            provider_reference=reference,
             status="initialized",
+            escrow_status="initialized",
+            checkout_url=checkout_url,
         )
         db.add(payment)
         db.add(
@@ -125,6 +172,54 @@ class PaymentService:
                 resource_type="payment",
                 resource_id=payment.idempotency_key,
                 details={"provider": provider, "amount": amount, "currency": currency},
+            )
+        )
+        db.commit()
+        db.refresh(payment)
+        return payment
+
+    @staticmethod
+    def release_escrow(
+        db: Session,
+        payment: Payment,
+        actor_id: str,
+        payout_channel: str = "momo",
+        payout_destination: str | None = None,
+    ) -> Payment:
+        """Transition a payment from escrow to released and record audit trail."""
+        payment.escrow_status = "released"
+        payment.status = "settled"
+        payment.payout_channel = payout_channel
+        if payout_destination:
+            payment.payout_destination = payout_destination
+        db.add(
+            AuditLog(
+                actor_id=actor_id,
+                action="payment.escrow_released",
+                resource_type="payment",
+                resource_id=payment.id,
+                details={
+                    "amount": float(payment.amount),
+                    "currency": payment.currency,
+                    "channel": payout_channel,
+                },
+            )
+        )
+        db.commit()
+        db.refresh(payment)
+        return payment
+
+    @staticmethod
+    def dispute_escrow(db: Session, payment: Payment, actor_id: str, reason: str = "") -> Payment:
+        """Freeze escrow funds in disputed state for admin review."""
+        payment.escrow_status = "disputed"
+        db.add(
+            AuditLog(
+                actor_id=actor_id,
+                action="payment.escrow_disputed",
+                resource_type="payment",
+                resource_id=payment.id,
+                details={"reason": reason},
             )
         )
         db.commit()
@@ -161,6 +256,7 @@ class PaymentService:
         )
         if payment and verified and event_type == "charge.success":
             payment.status = "settled"
+            payment.escrow_status = "held_in_escrow"
 
         event = PaymentEvent(
             payment_id=payment.id if payment else None,

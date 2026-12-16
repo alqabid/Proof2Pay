@@ -30,6 +30,10 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     whatsapp_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    kyc_status: Mapped[str] = mapped_column(String(24), default="unverified")  # unverified | pending | verified
+    kyc_provider: Mapped[Optional[str]] = mapped_column(String(32))  # smile_id | dojah
+    kyc_country: Mapped[Optional[str]] = mapped_column(String(80))
+    kyc_id_type: Mapped[Optional[str]] = mapped_column(String(64))
 
     client_profile: Mapped[Optional["ClientProfile"]] = relationship(
         back_populates="user", uselist=False

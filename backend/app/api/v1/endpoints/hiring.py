@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.permissions import get_optional_current_user
-from app.models.communication import Notification
+from app.models.communication import Conversation, Message, Notification
 from app.models.hiring import JobApplication, JobVacancy
+from app.models.proof_of_work import ProofOfWork
 from app.models.user import User
 from app.schemas.hiring import (
     ApplicationStatusOut,
@@ -48,13 +49,22 @@ def _serialize_vacancy(v: JobVacancy, applicant_count: int = 0) -> VacancyOut:
     )
 
 
-def _serialize_application(a: JobApplication) -> VacancyApplicationOut:
+def _serialize_application(a: JobApplication, db: Session) -> VacancyApplicationOut:
+    applicant_user = db.get(User, a.applicant_id) if a.applicant_id else None
+    pow_count = (
+        db.query(ProofOfWork).filter(ProofOfWork.contributor_id == a.applicant_id).count()
+        if a.applicant_id
+        else 0
+    )
     return VacancyApplicationOut(
         id=a.id,
         vacancy_id=a.vacancy_id,
+        applicant_id=a.applicant_id,
         applicant_name=a.applicant_name,
         applicant_email=a.applicant_email,
         applicant_phone=a.applicant_phone,
+        applicant_avatar_url=applicant_user.avatar_url if applicant_user else None,
+        applicant_verified_pow_count=pow_count,
         location=a.location,
         portfolio_or_cv_url=a.portfolio_or_cv_url,
         cover_note=a.cover_note,
@@ -157,7 +167,7 @@ def apply_to_vacancy(
     db.add(app)
     db.commit()
     db.refresh(app)
-    return _serialize_application(app)
+    return _serialize_application(app, db)
 
 
 @router.get("/vacancies/{vacancy_id}/applications", response_model=list[VacancyApplicationOut])
@@ -172,7 +182,7 @@ def list_vacancy_applications(
         .order_by(JobApplication.created_at.desc())
         .all()
     )
-    return [_serialize_application(a) for a in apps]
+    return [_serialize_application(a, db) for a in apps]
 
 
 @router.patch("/applications/{application_id}", response_model=ApplicationStatusOut)
@@ -180,8 +190,8 @@ def update_application_status(
     application_id: str,
     payload: ApplicationStatusUpdateRequest,
     db: Session = Depends(get_db),
-) -> ApplicationStatusOut:
-    """Update a candidate's application status and notify the applicant if registered."""
+):
+    """Update a candidate's application status, notify them, and open an interview thread."""
     app = db.get(JobApplication, application_id)
     if not app:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
@@ -201,6 +211,27 @@ def update_application_status(
                 message=f"{org} updated your application status to {payload.status}.",
             )
         )
+        if payload.status in ("shortlisted", "hired") and vacancy.poster_id:
+            conv = (
+                db.query(Conversation)
+                .filter(Conversation.vacancy_id == vacancy.id)
+                .first()
+            )
+            if not conv:
+                conv = Conversation(vacancy_id=vacancy.id)
+                db.add(conv)
+                db.flush()
+            msg_type = "offer" if payload.status == "hired" else "shortlist"
+            label = "Offer Extended" if payload.status == "hired" else "Shortlisted for Interview"
+            db.add(
+                Message(
+                    conversation_id=conv.id,
+                    sender_id=vacancy.poster_id,
+                    content=f"{org} updated {app.applicant_name}'s status for {vacancy.title} to {payload.status}.",
+                    message_type=msg_type,
+                    action_label=label,
+                )
+            )
 
     db.commit()
     db.refresh(app)

@@ -68,3 +68,40 @@ async def payment_webhook(
         verified=verified,
     )
     return {"received": True, "event_id": event.id, "signature_verified": verified}
+
+
+@router.post("/{payment_id}/release", response_model=PaymentOut)
+def release_escrow_payment(
+    payment_id: str,
+    payout_channel: str = "momo",
+    payout_destination: str | None = None,
+    current_user: User = Depends(require_roles("client", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Release funds from escrow to the contributor's Mobile Money or bank payout channel."""
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    if payment.payer_id != current_user.id and current_user.role_name != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+    return PaymentService.release_escrow(
+        db=db,
+        payment=payment,
+        actor_id=current_user.id,
+        payout_channel=payout_channel,
+        payout_destination=payout_destination,
+    )
+
+
+@router.post("/{payment_id}/dispute", response_model=PaymentOut)
+def dispute_escrow_payment(
+    payment_id: str,
+    reason: str = "",
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Freeze escrow payment in disputed state for admin review."""
+    payment = db.get(Payment, payment_id)
+    if not payment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    return PaymentService.dispute_escrow(db=db, payment=payment, actor_id=current_user.id, reason=reason)

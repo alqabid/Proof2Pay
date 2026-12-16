@@ -21,6 +21,12 @@ class Payment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(
         String(32), default="initialized", index=True
     )  # initialized | authorized | settled | failed | refunded
+    escrow_status: Mapped[str] = mapped_column(
+        String(32), default="initialized", index=True
+    )  # initialized | held_in_escrow | released | disputed
+    payout_channel: Mapped[Optional[str]] = mapped_column(String(32))  # momo | bank | card
+    payout_destination: Mapped[Optional[str]] = mapped_column(String(160))
+    checkout_url: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class Transaction(Base, UUIDPrimaryKeyMixin, TimestampMixin):

@@ -21,10 +21,11 @@ class RegisterRequest(BaseModel):
 
 
 class GoogleAuthRequest(BaseModel):
-    email: EmailStr
-    full_name: str = Field(min_length=2, max_length=150)
+    email: EmailStr | None = None
+    full_name: str | None = None
     role: Literal["client", "contributor"] = "contributor"
     avatar_url: str | None = None
+    id_token: str | None = None
 
 
 class LoginRequest(BaseModel):
@@ -56,6 +57,7 @@ class UserOut(BaseModel):
     whatsapp_number: str | None = None
     whatsapp_verified: bool = False
     email_verified: bool
+    kyc_status: str = "unverified"
     business_name: str | None = None
     display_as: str = "company"
 
