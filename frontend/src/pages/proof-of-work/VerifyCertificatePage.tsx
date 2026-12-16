@@ -102,13 +102,13 @@ export function VerifyCertificatePage() {
           </p>
         </div>
 
-        <form onSubmit={handleLookup} className="mb-8 flex flex-col gap-3 sm:flex-row">
+        <form onSubmit={handleLookup} className="mb-4 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-500" />
             <Input
               value={lookupInput}
               onChange={(e) => setLookupInput(e.target.value)}
-              placeholder="e.g. P2P-2026-GH-A1B2C3"
+              placeholder="e.g. P2P-2026-GH-0041"
               className="pl-11"
             />
           </div>
@@ -116,6 +116,20 @@ export function VerifyCertificatePage() {
             Verify Certificate
           </Button>
         </form>
+
+        <div className="mb-8 flex flex-wrap items-center justify-center gap-2 text-xs text-forest-700">
+          <span>Try sample certificate:</span>
+          {['P2P-2026-GH-0041', 'P2P-2026-NG-0018'].map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => navigate(`/verify/${sample}`)}
+              className="cursor-pointer rounded-full border border-forest-900/15 bg-white px-3 py-1 font-mono text-xs font-semibold text-forest-900 transition hover:bg-lime/30"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
 
         {loading && (
           <Card className="p-8 text-center text-sm text-forest-700">

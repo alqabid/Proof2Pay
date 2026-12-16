@@ -6,10 +6,13 @@ import { ErrorState, LoadingState } from '@/components/common/StateFeedback'
 import { CountUp } from '@/components/motion/CountUp'
 import { Reveal } from '@/components/motion/Reveal'
 import { ProofOfWorkCard } from '@/components/profiles/ProofOfWorkCard'
+import { Button } from '@/components/ui/button'
+import { MOCK_PROOF_OF_WORK } from '@/data/mockData'
 import { useProofOfWork } from '@/hooks/useQueries'
 
 export function ProofOfWorkPage() {
   const { data: records, isLoading, isError, refetch } = useProofOfWork()
+  const displayRecords = records && records.length > 0 ? records : MOCK_PROOF_OF_WORK
 
   return (
     <div className="pb-20">
@@ -23,7 +26,7 @@ export function ProofOfWorkPage() {
         footer={
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              { label: 'Verified engagements', value: records?.length ?? 3, suffix: '' },
+              { label: 'Verified engagements', value: displayRecords.length, suffix: '' },
               { label: 'Client sign-off rate', value: 100, suffix: '%' },
               { label: 'CV years required', value: 0, suffix: ' yrs' },
             ].map((s) => (
@@ -46,8 +49,19 @@ export function ProofOfWorkPage() {
         ) : isError ? (
           <ErrorState onRetry={() => refetch()} />
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {records?.map((record, i) => (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-forest-700">
+                Showing {displayRecords.length} verified client-approved Proof of Work records.
+              </p>
+              <Link to="/verify">
+                <Button variant="outline" size="sm">
+                  Verify a Certificate Number
+                </Button>
+              </Link>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {displayRecords.map((record, i) => (
               <Reveal key={record.id} delay={(i % 6) * 80} className="space-y-2.5">
                 <Link
                   to={`/contributors/${record.contributorId}`}
@@ -60,6 +74,7 @@ export function ProofOfWorkPage() {
                 <ProofOfWorkCard record={record} />
               </Reveal>
             ))}
+            </div>
           </div>
         )}
       </div>

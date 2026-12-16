@@ -28,6 +28,7 @@ import {
 } from '@/pages/contributor/ContributorSubPages'
 import { LandingPage } from '@/pages/landing/LandingPage'
 import { ContributorProfilePage } from '@/pages/profile/ContributorProfilePage'
+import { TalentDirectoryPage } from '@/pages/profile/TalentDirectoryPage'
 import { OpportunityDiscoveryPage } from '@/pages/projects/OpportunityDiscoveryPage'
 import { ProjectWorkspacePage } from '@/pages/projects/ProjectWorkspacePage'
 import { ProofOfWorkPage } from '@/pages/proof-of-work/ProofOfWorkPage'
@@ -44,6 +45,7 @@ export function AppRouter() {
           <Route path="/proof-of-work" element={<ProofOfWorkPage />} />
           <Route path="/verify" element={<VerifyCertificatePage />} />
           <Route path="/verify/:certificateNumber" element={<VerifyCertificatePage />} />
+          <Route path="/talent" element={<TalentDirectoryPage />} />
           <Route path="/contributors/:id" element={<ContributorProfilePage />} />
         </Route>
 

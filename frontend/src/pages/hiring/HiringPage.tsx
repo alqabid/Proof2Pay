@@ -247,7 +247,7 @@ export function HiringPage() {
               aria-label="Work mode filter"
               value={workMode}
               onChange={(e) => setWorkMode(e.target.value)}
-              className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm focus:border-lime focus:bg-white focus:outline-none"
+              className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 py-0 text-sm font-medium leading-11 text-forest-900 shadow-sm focus:border-lime focus:bg-white focus:outline-none"
             >
               {WORK_MODES.map((m) => (
                 <option key={m} value={m}>
@@ -281,28 +281,22 @@ export function HiringPage() {
         )}
 
         {/* Employment type filter pills */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {EMPLOYMENT_TYPES.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setEmploymentType(type)}
-                className={cn(
-                  'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition',
-                  employmentType === type
-                    ? 'bg-forest-900 text-lime shadow-sm'
-                    : 'glass text-forest-800 hover:bg-white'
-                )}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
-          <Button variant="dark" size="sm" onClick={handleOpenPost}>
-            <Plus className="h-3.5 w-3.5" />
-            Post Vacancy
-          </Button>
+        <div className="mb-8 flex flex-wrap items-center gap-2">
+          {EMPLOYMENT_TYPES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setEmploymentType(type)}
+              className={cn(
+                'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition',
+                employmentType === type
+                  ? 'bg-forest-900 text-lime shadow-sm'
+                  : 'glass text-forest-800 hover:bg-white'
+              )}
+            >
+              {type}
+            </button>
+          ))}
         </div>
 
         {loading ? (

@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
-import { Award, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Globe, GraduationCap, MapPin, Star } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { Award, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Globe, GraduationCap, Lock, MapPin, Star } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '@/contexts/AuthContext'
 import heroConsultationImg from '@/assets/hero-consultation.jpg'
 import personaAbenaImg from '@/assets/persona-abena.jpg'
 import personaKojoImg from '@/assets/persona-kojo.jpg'
@@ -16,6 +17,7 @@ import { formatDate } from '@/lib/utils'
 
 export function ContributorProfilePage() {
   const { id = 'con-kojo' } = useParams()
+  const { isAuthenticated } = useAuth()
   const { data: contributor, isLoading, isError } = useContributor(id)
   const [resumeExpanded, setResumeExpanded] = useState(false)
 
@@ -105,10 +107,11 @@ export function ContributorProfilePage() {
                   </span>
                 </div>
 
-                {/* Real Social Media Handles */}
+                {/* Public Portfolio Links (WhatsApp direct phone gated behind sign-in) */}
                 {contributor.socialLinks && Object.keys(contributor.socialLinks).length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 pt-2">
                     {SOCIAL_PLATFORMS.map(({ key, label, Icon }) => {
+                      if (key === 'whatsapp' && !isAuthenticated) return null
                       const url = contributor.socialLinks?.[key]
                       if (!url) return null
                       return (
@@ -126,6 +129,15 @@ export function ContributorProfilePage() {
                         </a>
                       )
                     })}
+                    {!isAuthenticated && (
+                      <Link
+                        to="/login"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-lime/40 bg-lime/15 px-3 py-1.5 text-xs font-semibold text-lime transition hover:bg-lime hover:text-forest-950"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Sign in to contact directly</span>
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>
@@ -207,16 +219,26 @@ export function ContributorProfilePage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setResumeExpanded((prev) => !prev)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/70 px-4 py-1.5 text-xs font-semibold text-forest-900 transition hover:bg-white"
-                >
-                  {resumeExpanded ? 'Hide full resume' : 'Read full resume'}
-                  {resumeExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                </button>
+                {isAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => setResumeExpanded((prev) => !prev)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/70 px-4 py-1.5 text-xs font-semibold text-forest-900 transition hover:bg-white"
+                  >
+                    {resumeExpanded ? 'Hide full resume' : 'Read full resume'}
+                    {resumeExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/80 px-4 py-1.5 text-xs font-semibold text-forest-900 transition hover:bg-white"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    Sign in to read full CV
+                  </Link>
+                )}
               </CardHeader>
-              {resumeExpanded && (
+              {isAuthenticated && resumeExpanded && (
                 <CardContent>
                   <pre className="whitespace-pre-wrap rounded-2xl border border-forest-900/10 bg-sand/70 p-4 font-sans text-xs leading-relaxed text-forest-800">
                     {contributor.resumeText}
