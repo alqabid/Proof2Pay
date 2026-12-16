@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { matchWorkFields, type WorkFieldOption } from '@/data/workFields'
+import { promptGoogleSignIn } from '@/lib/googleAuth'
 import { cn } from '@/lib/utils'
 import { authService } from '@/services/authService'
 import { contributorService } from '@/services/contributorService'
@@ -153,22 +154,27 @@ export function SignupPage() {
   const handleGoogleContinue = async () => {
     setServerError(null)
     try {
+      const googleUser = await promptGoogleSignIn()
       const user = await loginWithGoogle({
-        email:
-          selectedRole === 'client' ? 'mensah.pastries@gmail.com' : 'abena.osei@gmail.com',
-        fullName: selectedRole === 'client' ? 'Kwame Mensah' : 'Abena Osei',
+        email: googleUser.email,
+        fullName: googleUser.fullName,
+        avatarUrl: googleUser.avatarUrl,
+        accessToken: googleUser.accessToken,
         role: selectedRole,
       })
       if (user.role === 'contributor') {
         setStep1Data({
           fullName: user.fullName,
           email: user.email,
-          whatsappNumber: '+233240001122',
+          whatsappNumber: '',
           password: 'google-oauth-user',
           role: 'contributor',
           country: user.country,
           city: user.city,
         })
+        if (googleUser.avatarUrl) {
+          setAvatarUrl(googleUser.avatarUrl)
+        }
         setStep(2)
       } else {
         navigate('/client/dashboard')

@@ -8,7 +8,13 @@ interface AuthContextValue {
   isLoading: boolean
   login: (payload: LoginPayload) => Promise<User>
   signup: (payload: SignupPayload) => Promise<User>
-  loginWithGoogle: (payload: { email: string; fullName: string; role?: UserRole }) => Promise<User>
+  loginWithGoogle: (payload: {
+    email: string
+    fullName: string
+    role?: UserRole
+    avatarUrl?: string
+    accessToken?: string
+  }) => Promise<User>
   switchDemoRole: (role: UserRole) => Promise<User>
   updateUser: (patch: Partial<User>) => void
   logout: () => void
@@ -60,7 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const loginWithGoogle = async (payload: { email: string; fullName: string; role?: UserRole }) => {
+  const loginWithGoogle = async (payload: {
+    email: string
+    fullName: string
+    role?: UserRole
+    avatarUrl?: string
+    accessToken?: string
+  }) => {
     setIsLoading(true)
     try {
       const res = await authService.loginWithGoogle(payload)

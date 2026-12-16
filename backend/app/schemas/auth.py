@@ -26,6 +26,7 @@ class GoogleAuthRequest(BaseModel):
     role: Literal["client", "contributor"] = "contributor"
     avatar_url: str | None = None
     id_token: str | None = None
+    access_token: str | None = None
 
 
 class LoginRequest(BaseModel):

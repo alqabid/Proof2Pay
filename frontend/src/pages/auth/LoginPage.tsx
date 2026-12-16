@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
+import { promptGoogleSignIn } from '@/lib/googleAuth'
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -73,12 +74,20 @@ export function LoginPage() {
           size="lg"
           className="w-full justify-center gap-2.5 bg-white"
           onClick={async () => {
-            const user = await loginWithGoogle({
-              email: 'kojo.boateng@gmail.com',
-              fullName: 'Kojo Boateng',
-              role: 'contributor',
-            })
-            navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+            setServerError(null)
+            try {
+              const googleUser = await promptGoogleSignIn()
+              const user = await loginWithGoogle({
+                email: googleUser.email,
+                fullName: googleUser.fullName,
+                avatarUrl: googleUser.avatarUrl,
+                accessToken: googleUser.accessToken,
+                role: 'contributor',
+              })
+              navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+            } catch (err) {
+              setServerError(err instanceof Error ? err.message : 'Google sign-in failed')
+            }
           }}
         >
           <GoogleIcon className="h-4 w-4" />

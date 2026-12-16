@@ -49,6 +49,33 @@ def verify_google_id_token(id_token: str) -> GoogleIdentity:
     )
 
 
+def verify_google_access_token(access_token: str) -> GoogleIdentity:
+    """Verify a Google OAuth2 access token via Google's userinfo endpoint."""
+    try:
+        resp = httpx.get(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=8.0,
+        )
+    except httpx.HTTPError as exc:
+        raise ValueError(f"Failed to contact Google userinfo service: {exc}") from exc
+
+    if resp.status_code != 200:
+        raise ValueError("Invalid or expired Google access token")
+
+    claims = resp.json()
+    email = claims.get("email")
+    if not email:
+        raise ValueError("Google account did not return an email address")
+
+    return GoogleIdentity(
+        email=str(email).lower(),
+        full_name=str(claims.get("name") or email.split("@")[0]),
+        avatar_url=claims.get("picture"),
+        email_verified=bool(claims.get("email_verified", True)),
+    )
+
+
 def send_transactional_email(to_email: str, subject: str, html_body: str) -> bool:
     """Send transactional email via Resend when configured; log safely in local dev."""
     settings = get_settings()

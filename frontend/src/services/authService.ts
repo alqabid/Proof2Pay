@@ -120,6 +120,8 @@ export const authService = {
     email: string
     fullName: string
     role?: UserRole
+    avatarUrl?: string
+    accessToken?: string
   }): Promise<AuthResponse> {
     if (env.useMockData) {
       await delay(450)
@@ -130,6 +132,7 @@ export const authService = {
         role: payload.role ?? 'contributor',
         country: 'Ghana',
         city: 'Accra',
+        avatarUrl: payload.avatarUrl,
         emailVerified: true,
         createdAt: new Date().toISOString(),
       }
@@ -143,6 +146,8 @@ export const authService = {
       email: payload.email,
       full_name: payload.fullName,
       role: payload.role ?? 'contributor',
+      avatar_url: payload.avatarUrl,
+      access_token: payload.accessToken,
     })
     return mapBackendAuth(data)
   },

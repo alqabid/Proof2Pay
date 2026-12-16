@@ -17,7 +17,11 @@ from app.core.security import (
 )
 from app.models.skill import ContributorSkill, Skill
 from app.models.user import ClientProfile, ContributorProfile, User, UserSession, WhatsAppOTP
-from app.services.auth_providers import send_transactional_email, verify_google_id_token
+from app.services.auth_providers import (
+    send_transactional_email,
+    verify_google_access_token,
+    verify_google_id_token,
+)
 from app.schemas.auth import (
     GoogleAuthRequest,
     LoginRequest,
@@ -199,6 +203,14 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
     if payload.id_token:
         try:
             identity = verify_google_id_token(payload.id_token)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+        email = identity.email
+        full_name = identity.full_name
+        avatar_url = identity.avatar_url or avatar_url
+    elif payload.access_token:
+        try:
+            identity = verify_google_access_token(payload.access_token)
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
         email = identity.email
