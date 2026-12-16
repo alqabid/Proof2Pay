@@ -539,6 +539,68 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   </div>
                 </div>
 
+                {/* Interactive Solution Checklist (Tick what you agree on) */}
+                {analysis.recommendedServices.length > 0 && (
+                  <div className="rounded-2xl border border-forest-900/10 bg-white/85 p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
+                          Recommended Business &amp; Tech Solutions
+                        </p>
+                        <p className="text-xs text-forest-700">
+                          Tick the solutions you want included. Your budget range updates automatically (or type your own below).
+                        </p>
+                      </div>
+                      <Badge variant="outline">
+                        {services.length} of {analysis.recommendedServices.length} selected
+                      </Badge>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {analysis.recommendedServices.map((svc) => {
+                        const checked = services.includes(svc)
+                        return (
+                          <button
+                            key={svc}
+                            type="button"
+                            onClick={() => {
+                              const next = checked
+                                ? services.filter((s) => s !== svc)
+                                : [...services, svc]
+                              setServices(next)
+                              const ratio =
+                                analysis.recommendedServices.length > 0
+                                  ? Math.max(0.35, next.length / analysis.recommendedServices.length)
+                                  : 1
+                              const baseMin = analysis.budgetEstimate.minimum ?? 250
+                              const baseMax = analysis.budgetEstimate.maximum ?? 600
+                              setBudgetMin(Math.max(10, Math.round((baseMin * ratio) / 10) * 10))
+                              setBudgetMax(Math.max(20, Math.round((baseMax * ratio) / 10) * 10))
+                            }}
+                            className={cn(
+                              'flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition',
+                              checked
+                                ? 'border-forest-900 bg-forest-900 text-white'
+                                : 'border-forest-900/15 bg-sand/40 text-forest-900 hover:bg-sand'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-bold',
+                                checked
+                                  ? 'border-lime bg-lime text-forest-950'
+                                  : 'border-forest-900/25 bg-white text-transparent'
+                              )}
+                            >
+                              ✓
+                            </span>
+                            <span className="text-xs font-semibold">{svc}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Visual Milestone Timeline */}
                 {analysis.suggestedMilestones.length > 0 && (
                   <div className="rounded-2xl border border-forest-900/10 bg-white/80 p-4">

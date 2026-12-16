@@ -216,6 +216,10 @@ class AIClientService:
         is_marketing = any(k in text for k in ["marketing", "social media", "instagram", "tiktok", "facebook", "ads", "promote", "customers", "sales"])
         is_photo_video = any(k in text for k in ["photo", "photography", "video", "shoot", "commercial", "reel"])
         is_finance = any(k in text for k in ["bookkeeping", "accounting", "tax", "finance", "excel", "payroll"])
+        is_modernize = any(k in text for k in [
+            "grow", "growing", "locally", "local", "normal way", "offline",
+            "modern", "modernize", "digitize", "stuck", "struggling", "more buyers",
+        ])
 
         services: list[dict[str, str]] = []
         skills: list[str] = []
@@ -300,21 +304,48 @@ class AIClientService:
             skills.extend(["Bookkeeping", "Spreadsheet Automation", "Financial Reporting"])
             deliverables.append("Structured daily sales & expense tracking workbook")
 
-        # Default if user wrote a very short or broad request
-        if not services:
-            services = [
-                {"service": "Brand Identity & Strategy", "reason": f"Clarify how {subject} presents itself to customers"},
-                {"service": "Website & Digital Presence", "reason": f"Make it easy for customers to find and contact {subject}"},
+        # Default or broad business-growth / modernization pitch
+        if is_modernize or not services:
+            modernize_menu = [
+                {
+                    "service": "Business Website & WhatsApp Ordering",
+                    "reason": f"Let new customers find {subject} on Google and place orders from their phones 24/7",
+                },
+                {
+                    "service": "Inventory & Daily Sales Tracker",
+                    "reason": f"Replace paper notebooks with a simple stock, sales, and profit tracker for {subject}",
+                },
+                {
+                    "service": "Logo & Brand Identity Kit",
+                    "reason": f"Give {subject} a trustworthy, modern logo and brand colors that stand out",
+                },
+                {
+                    "service": "Promotional Flyers & Social Media Graphics",
+                    "reason": f"Ready-to-share digital flyers and WhatsApp/Instagram posts to attract local buyers",
+                },
             ]
-            skills = ["Graphic Design", "Web Development", "Digital Marketing"]
-            deliverables = [
-                f"Tailored project plan & visual assets for {subject}",
-                "Customer-ready digital presence & launch checklist",
-            ]
-            questions = [
-                "What is the #1 outcome you want in the next 30 days?",
-                "Do you have any existing brand materials or references you like?",
-            ]
+            existing_names = {s["service"] for s in services}
+            for item in modernize_menu:
+                if item["service"] not in existing_names:
+                    services.append(item)
+            skills.extend([
+                "Responsive Web Design",
+                "Inventory Systems",
+                "Brand Identity",
+                "Graphic Design",
+                "Digital Marketing",
+            ])
+            deliverables.extend([
+                f"Mobile-friendly website with WhatsApp & Mobile Money inquiry flow for {subject}",
+                "Simple inventory & daily sales tracking sheet or dashboard",
+                "Logo files, brand colors, and 5 promotional flyers for WhatsApp/Instagram",
+            ])
+            if not questions:
+                questions = [
+                    "Which of the suggested solutions above do you want to include in this project?",
+                    "Do you already have a logo or product photos we can build from?",
+                    "What monthly or project budget range feels comfortable for you?",
+                ]
 
         # Build concise title & overview directly from user's words
         clean_snippet = re.sub(r"\s+", " ", raw).strip()
