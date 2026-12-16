@@ -11,9 +11,12 @@ import {
   HelpCircle,
   Loader2,
   Megaphone,
+  Mic,
+  MicOff,
   PenTool,
   Plus,
   Send,
+  ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
   Wallet,
@@ -172,6 +175,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
   const [authPromptOpen, setAuthPromptOpen] = useState(false)
+  const [listening, setListening] = useState(false)
 
   // Project Builder state (populated by AI diagnosis or written from scratch)
   const [category] = useState<ServiceCategory>('Technology & Software')
@@ -195,6 +199,38 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     postAs === 'company'
       ? customCompanyName.trim() || 'Your Company Name'
       : user?.fullName || 'Your Name'
+
+  const handleVoicePitch = () => {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition
+    if (!SpeechRec) return
+    const rec = new SpeechRec()
+    rec.lang = 'en-US'
+    rec.interimResults = false
+    setListening(true)
+    rec.onresult = (event: any) => {
+      const spoken = event?.results?.[0]?.[0]?.transcript || ''
+      if (spoken) {
+        setDescription((prev) => (prev ? `${prev.trim()} ${spoken}` : spoken))
+      }
+    }
+    rec.onerror = () => setListening(false)
+    rec.onend = () => setListening(false)
+    rec.start()
+  }
+
+  const handleSwitchToScratch = () => {
+    setMode('visual')
+    if (title === VISUAL_TEMPLATES[0].title && !analysis) {
+      setTitle('')
+      setOverview('')
+      setServices([])
+      setSkills([])
+      setDeliverables([])
+    }
+  }
 
   // AI Consultant state
   const [description, setDescription] = useState('')
@@ -331,7 +367,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </button>
           <button
             type="button"
-            onClick={() => setMode('visual')}
+            onClick={handleSwitchToScratch}
             className={cn(
               'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
               mode === 'visual' ? 'bg-forest-900 text-lime shadow-sm' : 'text-forest-800 hover:text-forest-950'
@@ -390,23 +426,41 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
         </div>
       )}
 
-      {/* MODE: Write from Scratch (Clean custom setup, no preset templates) */}
+      {/* MODE: Write from Scratch (Clean custom blank inputs right at the top) */}
       {mode === 'visual' && (
         <Card>
-          <CardHeader>
-            <CardTitle>Write Your Own Project Brief</CardTitle>
-            <CardDescription>
-              Already know every service, skill, and deliverable you need? Fill in the scope and budget directly below.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-forest-700">
-              Not sure which tech or design services fit your problem? Let the AI Specialist diagnose your pitch first.
-            </p>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Write Your Project Brief from Scratch</CardTitle>
+              <CardDescription>
+                Start with a clean slate — type your project title and describe what you need built.
+              </CardDescription>
+            </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setMode('ai')}>
               <Compass className="h-3.5 w-3.5" />
-              Switch to AI Pitch
+              Use AI Pitch Instead
             </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="scratch-title">Project Title</Label>
+              <Input
+                id="scratch-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Inventory & Online Ordering Website for My Shop"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="scratch-overview">Describe What You Need Built</Label>
+              <Textarea
+                id="scratch-overview"
+                rows={4}
+                value={overview}
+                onChange={(e) => setOverview(e.target.value)}
+                placeholder="Write clearly what your business needs, who it is for, and what success looks like..."
+              />
+            </div>
           </CardContent>
         </Card>
       )}
@@ -439,13 +493,30 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
 
             <form onSubmit={handleAnalyze} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="business-description">What is your business trying to achieve?</Label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label htmlFor="business-description">
+                    Speak or type your business problem in your own words
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={handleVoicePitch}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                      listening
+                        ? 'border-rose-500 bg-rose-50 text-rose-700'
+                        : 'border-forest-900/15 bg-white text-forest-900 hover:bg-sand'
+                    )}
+                  >
+                    {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                    {listening ? 'Listening...' : 'Speak Your Pitch'}
+                  </button>
+                </div>
                 <Textarea
                   id="business-description"
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. I run a small shop in Accra and want people to see my products and order on WhatsApp..."
+                  placeholder="e.g. My business isn't growing — I run it locally the normal way and want to modernize it so more customers buy from me..."
                 />
               </div>
 
@@ -559,12 +630,18 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   </div>
                 )}
 
-                {/* Visual Milestone Timeline */}
+                {/* Visual Milestone & Escrow Split Protection */}
                 {analysis.suggestedMilestones.length > 0 && (
                   <div className="rounded-2xl border border-forest-900/10 bg-white/80 p-4">
-                    <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
-                      Visual Milestone Roadmap
-                    </p>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
+                        Visual Milestone &amp; Escrow Split Roadmap
+                      </p>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-forest-900/5 px-2.5 py-0.5 text-[11px] font-semibold text-forest-800">
+                        <ShieldCheck className="h-3.5 w-3.5 text-forest-700" />
+                        30% / 40% / 30% Protected Paystack Releases
+                      </span>
+                    </div>
                     <div className="grid gap-3 md:grid-cols-3">
                       {analysis.suggestedMilestones.map((m, idx) => (
                         <div key={m.id} className="rounded-xl border border-forest-900/10 bg-sand/40 p-3">
