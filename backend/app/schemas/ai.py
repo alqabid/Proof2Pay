@@ -41,6 +41,22 @@ class AIAnalysisOut(BaseModel):
     project_ready: bool
 
 
+class ProjectTrackOut(BaseModel):
+    """Independent specialist project split from a multi-discipline business pitch."""
+
+    track_id: str
+    category: str
+    title: str
+    overview: str
+    services: list[str]
+    required_skills: list[str]
+    deliverables: list[str]
+    budget_min: float
+    budget_max: float
+    duration_weeks: int
+    why_separate: str
+
+
 class GeneratedProjectOut(AIAnalysisOut):
     project_title: str
     project_overview: str
@@ -49,6 +65,7 @@ class GeneratedProjectOut(AIAnalysisOut):
     budget_estimate: BudgetEstimateOut
     clarification_questions: list[str]
     assumptions: list[str]
+    project_tracks: list[ProjectTrackOut] = []
 
 
 class ClarificationIn(BaseModel):

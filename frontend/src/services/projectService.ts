@@ -191,6 +191,40 @@ export const projectService = {
     }
   },
 
+  async createProjectsBatch(
+    payloads: Array<Omit<Project, 'id' | 'applicantCount' | 'createdAt'>>,
+  ): Promise<Project[]> {
+    const token = localStorage.getItem('p2p_access_token')
+    const isDemoSession = env.useMockData || !token || token === 'mock-jwt-token-proof2pay'
+    if (isDemoSession) {
+      return Promise.all(payloads.map((p) => this.createProject(p)))
+    }
+
+    try {
+      const body = payloads.map((p) => ({
+        title: p.title,
+        overview: p.overview,
+        business_context: p.businessContext,
+        problem_statement: p.problemStatement,
+        category: p.category,
+        recommended_services: p.services,
+        required_skills: p.requiredSkills,
+        deliverables: p.deliverables,
+        country: p.location.split(',').pop()?.replace('(Remote)', '').trim() || 'Africa',
+        currency: p.currency,
+        budget_min: p.budgetMin,
+        budget_max: p.budgetMax,
+        duration_weeks: p.durationWeeks,
+        ai_generated: p.aiGenerated,
+        client_business: p.clientBusiness,
+      }))
+      const { data } = await apiClient.post<BackendProjectOut[]>('/projects/batch?publish=true', body)
+      return data.map(mapBackendProject)
+    } catch {
+      return Promise.all(payloads.map((p) => this.createProject(p)))
+    }
+  },
+
   async listApplications(): Promise<ProjectApplication[]> {
     if (env.useMockData) {
       await delay(250)

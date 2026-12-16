@@ -35,6 +35,19 @@ interface BackendGeneratedProject {
   }
   clarification_questions?: string[]
   assumptions?: string[]
+  project_tracks?: Array<{
+    track_id: string
+    category: string
+    title: string
+    overview: string
+    services: string[]
+    required_skills: string[]
+    deliverables: string[]
+    budget_min: number
+    budget_max: number
+    duration_weeks: number
+    why_separate: string
+  }>
 }
 
 function mapBackendAnalysis(raw: BackendGeneratedProject): AIProjectAnalysisResponse {
@@ -82,6 +95,23 @@ function mapBackendAnalysis(raw: BackendGeneratedProject): AIProjectAnalysisResp
     requiresClarification: !raw.project_ready && (raw.clarification_questions?.length ?? 0) > 0,
     clarificationQuestions: raw.clarification_questions || [],
     assumptions: raw.assumptions || [],
+    projectTracks: (raw.project_tracks || []).map((t) => ({
+      trackId: t.track_id,
+      category: t.category as AIProjectAnalysisResponse['projectTracks'] extends Array<infer U>
+        ? U extends { category: infer C }
+          ? C
+          : never
+        : never,
+      title: t.title,
+      overview: t.overview,
+      services: t.services || [],
+      requiredSkills: t.required_skills || [],
+      deliverables: t.deliverables || [],
+      budgetMin: Number(t.budget_min ?? 150),
+      budgetMax: Number(t.budget_max ?? 400),
+      durationWeeks: Number(t.duration_weeks ?? 3),
+      whySeparate: t.why_separate,
+    })),
   }
 }
 

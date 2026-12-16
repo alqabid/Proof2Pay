@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import {
   ArrowRight,
   Briefcase,
@@ -12,7 +12,6 @@ import {
   Loader2,
   Megaphone,
   Mic,
-  MicOff,
   PenTool,
   Plus,
   Send,
@@ -35,7 +34,8 @@ import {
   useSubmitClarifications,
 } from '@/hooks/useQueries'
 import { cn, formatCurrency } from '@/lib/utils'
-import type { AIProjectAnalysisResponse, Project, ServiceCategory } from '@/types'
+import { projectService } from '@/services/projectService'
+import type { AIProjectAnalysisResponse, Project, ProjectTrack, ServiceCategory } from '@/types'
 
 interface QuickTemplate {
   id: string
@@ -200,24 +200,58 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
       ? customCompanyName.trim() || 'Your Company Name'
       : user?.fullName || 'Your Name'
 
+  const recognitionRef = useRef<{ stop: () => void } | null>(null)
+  const [interimVoice, setInterimVoice] = useState('')
+  const [editableTracks, setEditableTracks] = useState<ProjectTrack[]>([])
+  const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([])
+  const [publishingBatch, setPublishingBatch] = useState(false)
+
   const handleVoicePitch = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop()
+      setListening(false)
+      setInterimVoice('')
+      return
+    }
+
     const SpeechRec =
       (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any })
         .SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition
     if (!SpeechRec) return
+
     const rec = new SpeechRec()
     rec.lang = 'en-US'
-    rec.interimResults = false
+    rec.continuous = true
+    rec.interimResults = true
+    recognitionRef.current = rec
     setListening(true)
+    setInterimVoice('')
+
     rec.onresult = (event: any) => {
-      const spoken = event?.results?.[0]?.[0]?.transcript || ''
-      if (spoken) {
-        setDescription((prev) => (prev ? `${prev.trim()} ${spoken}` : spoken))
+      let finalChunk = ''
+      let interimChunk = ''
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const piece = event.results[i][0]?.transcript || ''
+        if (event.results[i].isFinal) {
+          finalChunk += `${piece} `
+        } else {
+          interimChunk += piece
+        }
       }
+      if (finalChunk.trim()) {
+        setDescription((prev) => (prev ? `${prev.trim()} ${finalChunk.trim()}` : finalChunk.trim()))
+      }
+      setInterimVoice(interimChunk.trim())
     }
-    rec.onerror = () => setListening(false)
-    rec.onend = () => setListening(false)
+    rec.onerror = () => {
+      setListening(false)
+      setInterimVoice('')
+    }
+    rec.onend = () => {
+      setListening(false)
+      setInterimVoice('')
+    }
     rec.start()
   }
 
@@ -257,6 +291,9 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     setBudgetMin(result.budgetEstimate.minimum ?? 250)
     setBudgetMax(result.budgetEstimate.maximum ?? 600)
     setDurationWeeks(result.estimatedDuration.maximumWeeks)
+    const tracks = result.projectTracks ?? []
+    setEditableTracks(tracks)
+    setSelectedTrackIds(tracks.map((t) => t.trackId))
     setClarificationAnswers({})
   }
 
@@ -282,6 +319,41 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
       return
     }
     setAuthPromptOpen(false)
+
+    const activeTracks = editableTracks.filter((t) => selectedTrackIds.includes(t.trackId))
+    if (mode === 'ai' && activeTracks.length > 1) {
+      setPublishingBatch(true)
+      try {
+        await projectService.createProjectsBatch(
+          activeTracks.map((t) => ({
+            clientId: user?.id || 'usr-mensah',
+            clientName: user?.fullName || 'Kwame Mensah',
+            clientBusiness: resolvedBusinessHeader,
+            clientAvatarUrl: user?.avatarUrl,
+            title: t.title,
+            overview: t.overview,
+            businessContext: description || overview,
+            problemStatement: analysis?.identifiedProblem || overview,
+            category: t.category,
+            services: t.services,
+            requiredSkills: t.requiredSkills,
+            deliverables: t.deliverables,
+            budgetMin: t.budgetMin,
+            budgetMax: t.budgetMax,
+            currency,
+            durationWeeks: t.durationWeeks,
+            location: `${user?.city || 'Accra'}, ${country} (Remote)`,
+            status: 'open',
+            aiGenerated: true,
+          })),
+        )
+        setPublishedSuccess(true)
+      } finally {
+        setPublishingBatch(false)
+      }
+      return
+    }
+
     await createProjectMutation.mutateAsync({
       clientId: user?.id || 'usr-mensah',
       clientName: user?.fullName || 'Kwame Mensah',
@@ -501,16 +573,40 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                     type="button"
                     onClick={handleVoicePitch}
                     className={cn(
-                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition',
+                      'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all',
                       listening
-                        ? 'border-rose-500 bg-rose-50 text-rose-700'
+                        ? 'border-forest-900 bg-forest-900 text-lime shadow-sm'
                         : 'border-forest-900/15 bg-white text-forest-900 hover:bg-sand'
                     )}
                   >
-                    {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                    {listening ? 'Listening...' : 'Speak Your Pitch'}
+                    {listening ? (
+                      <>
+                        <span className="flex items-end gap-0.5 h-3">
+                          <span className="w-0.5 animate-pulse rounded-full bg-lime h-2" />
+                          <span className="w-0.5 animate-bounce rounded-full bg-lime h-3" />
+                          <span className="w-0.5 animate-pulse rounded-full bg-lime h-2.5" />
+                        </span>
+                        <span>Done Speaking</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-3.5 w-3.5" />
+                        <span>Speak Your Pitch</span>
+                      </>
+                    )}
                   </button>
                 </div>
+                {listening && (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-forest-900/15 bg-forest-950 px-4 py-2.5 text-xs text-white">
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-2 w-2 animate-ping rounded-full bg-lime" />
+                      <span className="font-medium text-lime">Listening continuously...</span>
+                      <span className="truncate text-white/75">
+                        {interimVoice || 'Speak naturally at your own pace; tap Done Speaking when finished.'}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <Textarea
                   id="business-description"
                   rows={3}
@@ -624,6 +720,80 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                             </span>
                             <span className="text-xs font-semibold">{svc}</span>
                           </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Split Specialist Project Tracks (Don't force a developer to do graphic design!) */}
+                {editableTracks.length > 1 && (
+                  <div className="rounded-2xl border border-forest-900/15 bg-sand/50 p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/65">
+                          Split into Separate Specialist Projects
+                        </p>
+                        <p className="text-xs text-forest-800">
+                          Your pitch spans multiple crafts. We separated them so each specialist (Designer, Web Developer, Marketer) applies to their own project.
+                        </p>
+                      </div>
+                      <Badge variant="default">
+                        {selectedTrackIds.length} separate {selectedTrackIds.length === 1 ? 'project' : 'projects'}
+                      </Badge>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {editableTracks.map((track) => {
+                        const included = selectedTrackIds.includes(track.trackId)
+                        return (
+                          <div
+                            key={track.trackId}
+                            className={cn(
+                              'rounded-2xl border p-4 transition-all',
+                              included
+                                ? 'border-forest-900 bg-white shadow-sm'
+                                : 'border-forest-900/10 bg-white/50 opacity-65'
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <Badge variant="outline" className="text-[10px]">
+                                {track.category}
+                              </Badge>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedTrackIds((prev) =>
+                                    included ? prev.filter((id) => id !== track.trackId) : [...prev, track.trackId]
+                                  )
+                                }
+                                className={cn(
+                                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition',
+                                  included
+                                    ? 'bg-forest-900 text-lime'
+                                    : 'bg-sand text-forest-700 hover:bg-forest-900/10'
+                                )}
+                              >
+                                {included ? '✓ Included' : '+ Include'}
+                              </button>
+                            </div>
+                            <p className="mt-2 font-display text-sm font-semibold text-forest-950">
+                              {track.title}
+                            </p>
+                            <p className="mt-1 text-xs text-forest-700">{track.whySeparate}</p>
+                            <div className="mt-3 flex flex-wrap gap-1">
+                              {track.services.map((s) => (
+                                <span
+                                  key={s}
+                                  className="rounded-full bg-sand px-2 py-0.5 text-[10px] font-medium text-forest-900"
+                                >
+                                  {s}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="mt-3 text-xs font-semibold text-forest-900">
+                              {formatCurrency(track.budgetMin, currency)} – {formatCurrency(track.budgetMax, currency)} · {track.durationWeeks} wks
+                            </p>
+                          </div>
                         )
                       })}
                     </div>
@@ -1022,11 +1192,16 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               onClick={handlePublish}
               disabled={
                 createProjectMutation.isPending ||
+                publishingBatch ||
                 !title.trim() ||
                 (postAs === 'company' && !customCompanyName.trim())
               }
             >
-              {createProjectMutation.isPending ? 'Publishing...' : 'Approve & Publish Project'}
+              {createProjectMutation.isPending || publishingBatch
+                ? 'Publishing...'
+                : mode === 'ai' && selectedTrackIds.length > 1
+                  ? `Approve & Publish ${selectedTrackIds.length} Separate Projects`
+                  : 'Approve & Publish Project'}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>

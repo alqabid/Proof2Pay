@@ -106,6 +106,52 @@ def create_project(
     return _serialize_project(project, db, client_business_override=payload.client_business)
 
 
+@router.post("/projects/batch", response_model=list[ProjectOut], status_code=status.HTTP_201_CREATED)
+def create_projects_batch(
+    payloads: list[ProjectCreateRequest],
+    publish: bool = True,
+    current_user: User = Depends(require_roles("client", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Atomically create and optionally publish split specialist projects from a single business pitch."""
+    if not payloads or len(payloads) > 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide between 1 and 6 projects in a batch.",
+        )
+
+    created: list[Project] = []
+    for item in payloads:
+        project = Project(
+            client_id=current_user.id,
+            title=item.title,
+            overview=item.overview,
+            business_context=item.business_context,
+            problem_statement=item.problem_statement,
+            category=item.category,
+            recommended_services=item.recommended_services,
+            required_skills=item.required_skills,
+            country=item.country,
+            currency=item.currency,
+            budget_min=item.budget_min,
+            budget_max=item.budget_max,
+            duration_weeks=item.duration_weeks,
+            status="open" if publish else "draft",
+            ai_generated=item.ai_generated,
+            client_approved=publish,
+        )
+        db.add(project)
+        db.flush()
+        for deliverable_title in item.deliverables:
+            db.add(ProjectDeliverable(project_id=project.id, title=deliverable_title))
+        created.append(project)
+
+    db.commit()
+    for p in created:
+        db.refresh(p)
+    return _serialize_projects_batch(created, db)
+
+
 def _serialize_projects_batch(projects: list[Project], db: Session) -> list[ProjectOut]:
     """Batch-load related users, deliverables, and applicant counts in 3 queries (eliminates N+1)."""
     if not projects:

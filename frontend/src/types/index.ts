@@ -77,6 +77,20 @@ export interface SuggestedMilestone {
   estimatedDays: number
 }
 
+export interface ProjectTrack {
+  trackId: string
+  category: ServiceCategory
+  title: string
+  overview: string
+  services: string[]
+  requiredSkills: string[]
+  deliverables: string[]
+  budgetMin: number
+  budgetMax: number
+  durationWeeks: number
+  whySeparate: string
+}
+
 export interface AIProjectAnalysisResponse {
   analysisId: string
   originalRequest: string
@@ -94,6 +108,7 @@ export interface AIProjectAnalysisResponse {
   requiresClarification: boolean
   clarificationQuestions: string[]
   assumptions: string[]
+  projectTracks?: ProjectTrack[]
 }
 
 export interface ClarificationSubmission {

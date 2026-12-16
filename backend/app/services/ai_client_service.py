@@ -10,6 +10,7 @@ from app.models.ai import AIRequest, AIResponse
 from app.schemas.ai import (
     BusinessRequestIn,
     GeneratedProjectOut,
+    ProjectTrackOut,
     RecommendedServiceItem,
 )
 from app.services.pricing_service import PricingIntelligenceService
@@ -90,6 +91,13 @@ class AIClientService:
             has_missing_info=len(missing) > 0,
         )
 
+        tracks = AIClientService._build_project_tracks(
+            recommended_services=structured["recommended_services"],
+            business_type=structured["business_type"],
+            country=payload.country,
+            currency=payload.currency or budget.currency,
+        )
+
         return GeneratedProjectOut(
             analysis_id=ai_req.id,
             original_request=payload.description,
@@ -110,10 +118,99 @@ class AIClientService:
             budget_estimate=budget,
             clarification_questions=missing,
             assumptions=[
-                "Client can edit any service, skill, deliverable, or budget before publishing.",
-                "Indicative budget is tailored to scope and regional rates.",
+                "Multi-discipline pitches are split into dedicated specialist projects so each builder focuses on their craft.",
+                "Client can edit any project track, service, skill, deliverable, or budget before publishing.",
             ],
+            project_tracks=tracks,
         )
+
+    @staticmethod
+    def _build_project_tracks(
+        *,
+        recommended_services: list[dict[str, str]],
+        business_type: str,
+        country: str,
+        currency: str,
+    ) -> list[ProjectTrackOut]:
+        """Group recommended services into separate specialist projects (Design, Web/Tech, Marketing, Operations)."""
+        buckets: dict[str, dict] = {
+            "Graphic Design & Creative": {
+                "title": f"{business_type} Logo, Brand Identity & Flyers",
+                "overview": "Create a cohesive brand identity, logo suite, and print/digital promotional flyers.",
+                "skills": ["Brand Identity", "Logo Design", "Flyer Design", "Adobe Illustrator", "Canva"],
+                "deliverables": ["Primary & secondary logo files", "Color & font guide", "Print & social flyer pack"],
+                "weeks": 2,
+                "why": "Dedicated to a Graphic Designer so your logo, packaging, and flyers share one visual standard.",
+                "services": [],
+            },
+            "Technology & Software": {
+                "title": f"{business_type} Website, Online Orders & Inventory System",
+                "overview": "Build a fast mobile-friendly website, online ordering flow, or daily inventory & sales tracker.",
+                "skills": ["React", "Responsive Web Design", "Paystack Integration", "Database Design"],
+                "deliverables": ["Mobile-friendly live web app", "WhatsApp / Paystack order flow or stock dashboard"],
+                "weeks": 4,
+                "why": "Dedicated to a Web / Software Developer without mixing in graphic design tasks.",
+                "services": [],
+            },
+            "Digital Marketing": {
+                "title": f"{business_type} Social Media Growth & Customer Campaign",
+                "overview": "Launch a targeted content calendar, ad creatives, and WhatsApp/Instagram customer acquisition plan.",
+                "skills": ["Digital Marketing", "Social Media Strategy", "Copywriting", "Ad Creatives"],
+                "deliverables": ["30-day content calendar", "Ad creatives & captions", "Weekly growth report"],
+                "weeks": 3,
+                "why": "Dedicated to a Digital Marketer focused on bringing consistent buyers.",
+                "services": [],
+            },
+            "Business & Professional": {
+                "title": f"{business_type} Operations & Bookkeeping Setup",
+                "overview": "Organize daily revenue, expenses, and operational workflows cleanly.",
+                "skills": ["Bookkeeping", "Spreadsheet Automation", "Operations"],
+                "deliverables": ["Daily sales & expense tracker", "Standard operating checklist"],
+                "weeks": 2,
+                "why": "Dedicated to an Operations / Finance specialist.",
+                "services": [],
+            },
+        }
+
+        for item in recommended_services:
+            name = item.get("service", "")
+            low = name.lower()
+            if any(k in low for k in ["brand", "logo", "flyer", "design", "photo", "video", "signage", "packaging"]):
+                buckets["Graphic Design & Creative"]["services"].append(name)
+            elif any(k in low for k in ["website", "web", "software", "app", "inventory", "tracker", "system", "order"]):
+                buckets["Technology & Software"]["services"].append(name)
+            elif any(k in low for k in ["marketing", "social", "campaign", "growth", "ad", "content"]):
+                buckets["Digital Marketing"]["services"].append(name)
+            else:
+                buckets["Business & Professional"]["services"].append(name)
+
+        tracks: list[ProjectTrackOut] = []
+        for idx, (category, meta) in enumerate(buckets.items(), start=1):
+            if not meta["services"]:
+                continue
+            est = PricingIntelligenceService.estimate_budget(
+                services=meta["services"],
+                country=country,
+                currency=currency,
+                user_budget=None,
+                has_missing_info=False,
+            )
+            tracks.append(
+                ProjectTrackOut(
+                    track_id=f"track-{idx}",
+                    category=category,
+                    title=meta["title"],
+                    overview=meta["overview"],
+                    services=meta["services"],
+                    required_skills=meta["skills"],
+                    deliverables=meta["deliverables"],
+                    budget_min=float(est.minimum or 150),
+                    budget_max=float(est.maximum or 400),
+                    duration_weeks=meta["weeks"],
+                    why_separate=meta["why"],
+                )
+            )
+        return tracks
 
     @staticmethod
     def _llm_prompt(payload: BusinessRequestIn) -> str:
