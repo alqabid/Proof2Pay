@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
+from app.models.communication import Conversation, Message
 from app.models.payment import Payment
 from app.models.project import (
     Project,
@@ -259,6 +260,23 @@ def apply_to_project(
         estimated_weeks=payload.estimated_weeks,
     )
     db.add(application)
+    db.flush()
+
+    conv = db.query(Conversation).filter(Conversation.project_id == project_id).first()
+    if not conv:
+        conv = Conversation(project_id=project_id)
+        db.add(conv)
+        db.flush()
+    db.add(
+        Message(
+            conversation_id=conv.id,
+            sender_id=current_user.id,
+            content=f"Applied with proposal ({payload.currency} {payload.proposed_budget}, {payload.estimated_weeks} wks): {payload.cover_note}",
+            message_type="offer",
+            action_label="New Project Proposal",
+        )
+    )
+
     db.commit()
     db.refresh(application)
     return application

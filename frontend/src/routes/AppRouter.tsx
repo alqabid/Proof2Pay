@@ -46,6 +46,7 @@ export function AppRouter() {
           <Route path="/verify" element={<VerifyCertificatePage />} />
           <Route path="/verify/:certificateNumber" element={<VerifyCertificatePage />} />
           <Route path="/talent" element={<TalentDirectoryPage />} />
+          <Route path="/post-project" element={<AIProjectAssistantPage publicShell />} />
           <Route path="/contributors/:id" element={<ContributorProfilePage />} />
         </Route>
 

@@ -11,7 +11,7 @@ const navLinks = [
   { to: '/hiring', label: 'Jobs' },
   { to: '/proof-of-work', label: 'Proof of Work' },
   { to: '/talent', label: 'Talent' },
-  { to: '/client/ai-assistant', label: 'Post with AI' },
+  { to: '/post-project', label: 'Post with AI' },
 ]
 
 /**

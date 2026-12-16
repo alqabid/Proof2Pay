@@ -163,14 +163,15 @@ const BUDGET_PRESETS = [
 
 const WEEK_PRESETS = [2, 3, 4, 6, 8]
 
-export function AIProjectAssistantPage() {
-  const { user } = useAuth()
+export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: boolean } = {}) {
+  const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const analyzeMutation = useAnalyzeBusinessRequest()
   const clarifyMutation = useSubmitClarifications()
   const createProjectMutation = useCreateProject()
 
-  const [mode, setMode] = useState<'visual' | 'ai'>('visual')
+  const [mode, setMode] = useState<'visual' | 'ai'>('ai')
+  const [authPromptOpen, setAuthPromptOpen] = useState(false)
 
   // Visual / Manual Builder state
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('web')
@@ -255,6 +256,11 @@ export function AIProjectAssistantPage() {
   const handlePublish = async () => {
     if (!title.trim()) return
     if (postAs === 'company' && !customCompanyName.trim()) return
+    if (!isAuthenticated) {
+      setAuthPromptOpen(true)
+      return
+    }
+    setAuthPromptOpen(false)
     await createProjectMutation.mutateAsync({
       clientId: user?.id || 'usr-mensah',
       clientName: user?.fullName || 'Kwame Mensah',
@@ -305,18 +311,23 @@ export function AIProjectAssistantPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12">
+    <div
+      className={cn(
+        'space-y-6 pb-12',
+        publicShell && 'mx-auto max-w-[1300px] px-4 pt-28 pb-20 sm:px-6'
+      )}
+    >
       {/* Friendly Header + Mode Switcher */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-700/75">
-            Project &amp; Service Builder
+            AI Business Brief &amp; Project Builder
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold text-forest-900 sm:text-3xl">
-            Post a Job, Your Way
+            Post a Project, Your Way
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-forest-700/75">
-            Pick what you need with visual cards and enter your own services &amp; skills, or tell our AI assistant in everyday English.
+            Describe what you need in everyday English or tap a quick template. We scope deliverables, suggest budgets, and publish straight to Projects.
           </p>
         </div>
 
@@ -355,16 +366,42 @@ export function AIProjectAssistantPage() {
             </div>
             <div>
               <p className="font-display text-sm font-semibold text-forest-900">
-                Opportunity Published!
+                Project Published to Marketplace!
               </p>
               <p className="text-xs text-forest-800/75">
-                Contributors across Africa can now review your brief and apply.
+                Builders across Africa can now review your brief, apply, and message you directly.
               </p>
             </div>
           </div>
-          <Button size="sm" onClick={() => navigate('/client/projects')}>
-            View My Projects <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate('/opportunities')}>
+              Browse Live Projects
+            </Button>
+            <Button size="sm" onClick={() => navigate('/client/projects')}>
+              My Projects <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {authPromptOpen && (
+        <div className="flex flex-col justify-between gap-3 rounded-[24px] border border-forest-900/15 bg-sand p-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="font-display text-sm font-semibold text-forest-900">
+              Your project brief is ready to publish!
+            </p>
+            <p className="text-xs text-forest-700">
+              Sign in or create a free Business account so contributors can apply and message you.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate('/login')}>
+              Sign In
+            </Button>
+            <Button size="sm" onClick={() => navigate('/signup?role=client')}>
+              Create Business Account <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       )}
 
@@ -892,7 +929,7 @@ export function AIProjectAssistantPage() {
                 (postAs === 'company' && !customCompanyName.trim())
               }
             >
-              {createProjectMutation.isPending ? 'Publishing...' : 'Approve & Publish Opportunity'}
+              {createProjectMutation.isPending ? 'Publishing...' : 'Approve & Publish Project'}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>
