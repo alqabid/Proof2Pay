@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import heroConsultationImg from '@/assets/hero-consultation.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
+import { FindWorkTabs } from '@/components/projects/FindWorkTabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -265,6 +266,7 @@ export function HiringPage() {
       />
 
       <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
+        <FindWorkTabs />
         {postNotice && (
           <div className="mb-6 flex items-center justify-between rounded-2xl border border-lime/50 bg-lime/20 px-4 py-3 text-sm font-medium text-forest-900">
             <span className="inline-flex items-center gap-2">

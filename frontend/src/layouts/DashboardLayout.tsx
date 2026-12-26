@@ -12,7 +12,6 @@ import {
   MessageSquare,
   Search,
   Settings,
-  Star,
   UserCheck,
   Users,
   Wallet,
@@ -34,31 +33,66 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>
 }
 
-const clientNav: NavItem[] = [
-  { to: '/client/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { to: '/client/ai-assistant', label: 'AI Project Assistant', icon: FileText },
-  { to: '/client/projects', label: 'My Projects', icon: FolderKanban },
-  { to: '/hiring', label: 'Hiring & Vacancies', icon: UserCheck },
-  { to: '/client/contributors', label: 'Recommended Talent', icon: Users },
-  { to: '/workspace/proj-mensah-pastry', label: 'Active Engagements', icon: Briefcase },
-  { to: '/client/messages', label: 'Messages', icon: MessageSquare },
-  { to: '/client/payments', label: 'Payments', icon: CreditCard },
-  { to: '/client/reviews', label: 'Reviews', icon: Star },
-  { to: '/client/settings', label: 'Account Settings', icon: Settings },
-]
+interface NavGroup {
+  heading: string
+  items: NavItem[]
+}
 
-const contributorNav: NavItem[] = [
-  { to: '/contributor/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { to: '/opportunities', label: 'Browse Opportunities', icon: Search },
-  { to: '/hiring', label: 'Job Vacancies', icon: Briefcase },
-  { to: '/contributor/applications', label: 'Applications', icon: FileText },
-  { to: '/workspace/proj-mensah-pastry', label: 'Active Projects', icon: Briefcase },
-  { to: '/contributors/con-kojo', label: 'My Portfolio', icon: UserCheck },
-  { to: '/proof-of-work', label: 'Proof of Work', icon: Award },
-  { to: '/contributor/earnings', label: 'Earnings', icon: Wallet },
-  { to: '/contributor/messages', label: 'Messages', icon: MessageSquare },
-  { to: '/contributor/settings', label: 'Profile Settings', icon: Settings },
-]
+function getClientNavGroups(): NavGroup[] {
+  return [
+    {
+      heading: 'Workspace',
+      items: [
+        { to: '/client/dashboard', label: 'Overview', icon: LayoutDashboard },
+        { to: '/client/ai-assistant', label: 'Post with AI', icon: FileText },
+        { to: '/client/projects', label: 'My Jobs', icon: FolderKanban },
+        { to: '/hiring', label: 'Vacancies', icon: Briefcase },
+      ],
+    },
+    {
+      heading: 'People',
+      items: [
+        { to: '/client/contributors', label: 'Find Talent', icon: Users },
+        { to: '/client/messages', label: 'Messages', icon: MessageSquare },
+      ],
+    },
+    {
+      heading: 'Account',
+      items: [
+        { to: '/client/payments', label: 'Payments', icon: CreditCard },
+        { to: '/client/settings', label: 'Settings', icon: Settings },
+      ],
+    },
+  ]
+}
+
+function getContributorNavGroups(userId?: string): NavGroup[] {
+  return [
+    {
+      heading: 'Work',
+      items: [
+        { to: '/contributor/dashboard', label: 'Overview', icon: LayoutDashboard },
+        { to: '/opportunities', label: 'Find Work', icon: Search },
+        { to: '/contributor/applications', label: 'Applications', icon: FileText },
+      ],
+    },
+    {
+      heading: 'Profile',
+      items: [
+        { to: userId ? `/contributors/${userId}` : '/talent', label: 'My Portfolio', icon: UserCheck },
+        { to: '/proof-of-work', label: 'Proof of Work', icon: Award },
+        { to: '/contributor/messages', label: 'Messages', icon: MessageSquare },
+      ],
+    },
+    {
+      heading: 'Account',
+      items: [
+        { to: '/contributor/earnings', label: 'Earnings', icon: Wallet },
+        { to: '/contributor/settings', label: 'Settings', icon: Settings },
+      ],
+    },
+  ]
+}
 
 export function DashboardLayout() {
   const { user, logout } = useAuth()
@@ -68,7 +102,7 @@ export function DashboardLayout() {
   const [notifOpen, setNotifOpen] = useState(false)
   const [readNotifIds, setReadNotifIds] = useState<string[]>([])
 
-  const navItems = user?.role === 'client' ? clientNav : contributorNav
+  const navGroups = user?.role === 'client' ? getClientNavGroups() : getContributorNavGroups(user?.id)
   const unreadCount =
     notifications?.filter((n) => !n.read && !readNotifIds.includes(n.id)).length ?? 0
 
@@ -85,28 +119,37 @@ export function DashboardLayout() {
           </Badge>
         </div>
 
-        <nav className="space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all duration-200',
-                    isActive
-                      ? 'pill-glass-3d font-semibold text-lime'
-                      : 'text-forest-800/75 hover:bg-forest-900/5 hover:text-forest-900'
+        <nav className="space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.heading}>
+              <p className="mb-1.5 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-forest-700/50">
+                {group.heading}
+              </p>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setSidebarOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-3 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200',
+                          isActive
+                            ? 'pill-glass-3d font-semibold text-lime'
+                            : 'text-forest-800/75 hover:bg-forest-900/5 hover:text-forest-900'
+                        )
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </NavLink>
                   )
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </NavLink>
-            )
-          })}
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
       </div>
 
