@@ -43,17 +43,9 @@ function getRoleLinks(role?: 'client' | 'contributor', userId?: string) {
  */
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
   const { isAuthenticated, user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
 
   useEffect(() => {
     setMobileOpen(false)
@@ -64,26 +56,9 @@ export function Navbar() {
   const messagesPath = user?.role === 'client' ? '/client/messages' : user?.role === 'contributor' ? '/contributor/messages' : '/messages'
 
   return (
-    <header
-      className={cn(
-        'fixed inset-x-0 top-0 z-50 transition-all duration-300',
-        scrolled ? 'px-0 pt-0' : 'px-3 pt-3 sm:px-5 sm:pt-4'
-      )}
-    >
-      <div
-        className={cn(
-          'flex items-center justify-between transition-all duration-300',
-          scrolled
-            ? 'liquid-glass h-14 w-full rounded-none border-x-0 border-t-0 px-5 sm:px-10'
-            : 'mx-auto mt-2 h-16 max-w-[1340px] rounded-full border border-white/10 bg-forest-950/60 px-5 backdrop-blur-md sm:px-6'
-        )}
-      >
-        <div
-          className={cn(
-            'flex w-full items-center justify-between',
-            scrolled && 'mx-auto max-w-[1340px]'
-          )}
-        >
+    <header className="fixed inset-x-0 top-0 z-50">
+      <div className="liquid-glass flex h-16 w-full items-center justify-between rounded-none border-x-0 border-t-0 px-5 sm:px-10">
+        <div className="mx-auto flex w-full max-w-[1340px] items-center justify-between">
         <Logo tone="light" />
 
         {/* Clean inline links (no nested glass box) */}
@@ -182,7 +157,7 @@ export function Navbar() {
       {/* Mobile dark liquid-glass drawer */}
       <div
         className={cn(
-          'mx-auto mt-2 max-w-[1340px] origin-top overflow-hidden rounded-[28px] transition-all duration-500 lg:hidden',
+          'mx-3 mt-2 max-w-[1340px] origin-top overflow-hidden rounded-[28px] transition-all duration-500 lg:hidden',
           mobileOpen ? 'liquid-glass max-h-[560px] opacity-100' : 'pointer-events-none max-h-0 opacity-0'
         )}
       >
