@@ -17,9 +17,10 @@ import { formatDate } from '@/lib/utils'
 
 export function ContributorProfilePage() {
   const { id = 'con-kojo' } = useParams()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   const { data: contributor, isLoading, isError } = useContributor(id)
   const [resumeExpanded, setResumeExpanded] = useState(false)
+  const isOwnProfile = Boolean(user && (user.id === id || user.id === contributor?.id))
 
   if (isLoading) {
     return (
@@ -113,6 +114,14 @@ export function ContributorProfilePage() {
                     <CheckCircle2 className="h-4 w-4 text-lime" />
                     {contributor.completedProjectsCount} Completed Projects
                   </span>
+                  {isOwnProfile && (
+                    <Link
+                      to="/contributor/settings"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-lime px-3.5 py-1 text-xs font-semibold text-forest-950 transition hover:bg-lime-soft"
+                    >
+                      Edit My Portfolio &amp; CV
+                    </Link>
+                  )}
                 </div>
 
                 {/* Public Portfolio Links (WhatsApp direct phone gated behind sign-in) */}

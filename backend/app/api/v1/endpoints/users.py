@@ -152,6 +152,19 @@ def list_contributors(db: Session = Depends(get_db)):
 def get_contributor(contributor_id: str, db: Session = Depends(get_db)):
     profile = db.get(ContributorProfile, contributor_id)
     if not profile:
+        profile = (
+            db.query(ContributorProfile)
+            .filter(ContributorProfile.user_id == contributor_id)
+            .first()
+        )
+    if not profile:
+        user = db.get(User, contributor_id)
+        if user and user.role_name == "contributor":
+            profile = ContributorProfile(user_id=user.id)
+            db.add(profile)
+            db.commit()
+            db.refresh(profile)
+    if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contributor not found")
     return _serialize_contributor(profile, db)
 

@@ -220,13 +220,13 @@ export const contributorService = {
   async getContributorById(id: string): Promise<ContributorProfile | undefined> {
     if (env.useMockData || id.startsWith('con-')) {
       if (env.useMockData) await delay(200)
-      return MOCK_CONTRIBUTORS.find((c) => c.id === id) ?? MOCK_CONTRIBUTORS[0]
+      return MOCK_CONTRIBUTORS.find((c) => c.id === id)
     }
     try {
       const { data } = await apiClient.get<any>(`/contributors/${id}`)
       return mapBackendContributor(data)
     } catch {
-      return MOCK_CONTRIBUTORS.find((c) => c.id === id) ?? MOCK_CONTRIBUTORS[0]
+      return undefined
     }
   },
 
