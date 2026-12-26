@@ -24,6 +24,7 @@ import servicesYouthImg from '@/assets/services-youth.jpg'
 import slideLagosImg from '@/assets/slide-lagos.jpg'
 import slideNairobiImg from '@/assets/slide-nairobi.jpg'
 import { AFRICA_CITIES, AfricaMap } from '@/components/common/AfricaMap'
+import { FadedCarouselRow } from '@/components/common/FadedCarouselRow'
 import { ImageCarousel } from '@/components/common/ImageCarousel'
 import { Marquee } from '@/components/common/Marquee'
 import { Eyebrow, SectionHeading } from '@/components/common/SectionHeading'
@@ -237,16 +238,23 @@ export function LandingPage() {
           }
         />
 
-        <div className="mt-14 grid gap-5 lg:grid-cols-3">
+        <FadedCarouselRow className="mt-14">
           {/* Kojo */}
-          <Reveal className="lift group glass flex flex-col overflow-hidden rounded-[30px] p-3">
-            <div className="relative h-72 overflow-hidden rounded-[24px]">
-              <img src={personaKojoImg} alt="Kojo, a self-taught developer, coding on his veranda" className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-110" />
-              <span className="glass-light absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white">
-                <Terminal className="h-3.5 w-3.5" /> Self-taught developer
+          <Reveal className="lift group glass flex w-[85vw] max-w-[390px] shrink-0 snap-center flex-col overflow-hidden rounded-[30px] p-3 sm:w-[370px]">
+            <div className="relative h-64 overflow-hidden rounded-[24px]">
+              <img src={personaKojoImg} alt="Kojo, a self-taught developer, coding on his veranda" className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105" />
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0) 45%, rgba(255,255,255,0.88) 88%, #ffffff 100%)',
+                }}
+              />
+              <span className="glass-dark absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white">
+                <Terminal className="h-3.5 w-3.5 text-lime" /> Self-taught developer
               </span>
             </div>
-            <div className="flex flex-1 flex-col p-4 pt-5">
+            <div className="flex flex-1 flex-col p-4 pt-3">
               <h3 className="font-display text-2xl font-semibold">Kojo, 24 · Accra</h3>
               <p className="mt-2 text-sm leading-relaxed text-forest-700/80">
                 “Every job post asked for three years of experience. I had five personal projects and nobody to show them to.”
@@ -261,7 +269,7 @@ export function LandingPage() {
           </Reveal>
 
           {/* Mr. Mensah, signature lime card */}
-          <Reveal delay={120} className="lift relative flex flex-col justify-between overflow-hidden rounded-[30px] bg-lime p-7 text-forest-950">
+          <Reveal delay={120} className="lift relative flex w-[85vw] max-w-[390px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-[30px] bg-lime p-7 text-forest-950 sm:w-[370px]">
             <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full border-[28px] border-forest-950/[0.06]" />
             <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full border-[22px] border-white/30" />
             <div className="relative">
@@ -269,9 +277,9 @@ export function LandingPage() {
                 <Croissant className="h-3.5 w-3.5" /> Business owner
               </span>
               <Quote className="mt-8 h-10 w-10 opacity-25" />
-              <p className="mt-3 font-display text-[1.65rem] font-semibold leading-snug">
+              <p className="mt-3 font-display text-[1.55rem] font-semibold leading-snug">
                 I make the best meat pies in Kumasi. I just didn't know if I needed a website, a logo or{' '}
-                <span className="serif-accent text-[1.9rem]">someone to post on Instagram.</span>
+                <span className="serif-accent text-[1.75rem]">someone to post on Instagram.</span>
               </p>
             </div>
             <div className="relative mt-10 flex items-end justify-between gap-4">
@@ -286,8 +294,8 @@ export function LandingPage() {
           </Reveal>
 
           {/* Abena */}
-          <Reveal delay={240} className="lift group glass flex flex-col overflow-hidden rounded-[30px] p-3">
-            <div className="flex flex-1 flex-col p-4 pb-5">
+          <Reveal delay={240} className="lift group glass flex w-[85vw] max-w-[390px] shrink-0 snap-center flex-col overflow-hidden rounded-[30px] p-3 sm:w-[370px]">
+            <div className="flex flex-1 flex-col p-4 pb-3">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/10 px-3 py-1.5 text-[11px] font-semibold text-forest-800">
                 <GraduationCap className="h-3.5 w-3.5" /> Fresh graduate
               </span>
@@ -296,8 +304,15 @@ export function LandingPage() {
                 “I graduated with a first class in marketing. Then I spent eight months sending CVs into silence.”
               </p>
             </div>
-            <div className="relative h-72 overflow-hidden rounded-[24px]">
-              <img src={personaAbenaImg} alt="Abena, a fresh graduate, holding a tablet" className="h-full w-full object-cover object-top transition-transform duration-[1200ms] group-hover:scale-110" />
+            <div className="relative h-64 overflow-hidden rounded-[24px]">
+              <img src={personaAbenaImg} alt="Abena, a fresh graduate, holding a tablet" className="h-full w-full object-cover object-top transition-transform duration-[1200ms] group-hover:scale-105" />
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(0deg, rgba(12,24,18,0.55) 0%, rgba(255,255,255,0) 55%, rgba(255,255,255,0.75) 100%)',
+                }}
+              />
               <div className="glass absolute inset-x-3 bottom-3 flex items-center justify-between rounded-2xl px-4 py-3">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">Proof of Work</p>
@@ -307,7 +322,7 @@ export function LandingPage() {
               </div>
             </div>
           </Reveal>
-        </div>
+        </FadedCarouselRow>
       </section>
 
       {/* ───────────────────────── 4. HOW IT WORKS (dark) ───────────────────────── */}
@@ -605,13 +620,13 @@ export function LandingPage() {
             </Button>
           }
         />
-        <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {projects?.slice(0, 3).map((project, i) => (
-            <Reveal key={project.id} delay={i * 110}>
+        <FadedCarouselRow className="mt-10">
+          {projects?.slice(0, 6).map((project, i) => (
+            <Reveal key={project.id} delay={i * 90} className="w-[86vw] max-w-[380px] shrink-0 snap-center sm:w-[370px]">
               <ProjectCard project={project} onViewDetails={() => navigate('/opportunities')} onApply={() => navigate('/opportunities')} />
             </Reveal>
           ))}
-        </div>
+        </FadedCarouselRow>
       </section>
 
       {/* ───────────────────────── 8. PROOF OF WORK ───────────────────────── */}
@@ -632,13 +647,13 @@ export function LandingPage() {
             </Button>
           }
         />
-        <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {powRecords?.slice(0, 3).map((record, i) => (
-            <Reveal key={record.id} delay={i * 110}>
+        <FadedCarouselRow className="mt-10">
+          {powRecords?.slice(0, 6).map((record, i) => (
+            <Reveal key={record.id} delay={i * 90} className="w-[86vw] max-w-[380px] shrink-0 snap-center sm:w-[370px]">
               <ProofOfWorkCard record={record} />
             </Reveal>
           ))}
-        </div>
+        </FadedCarouselRow>
       </section>
 
       {/* ───────────────────────── 9. FINAL CTA ───────────────────────── */}
