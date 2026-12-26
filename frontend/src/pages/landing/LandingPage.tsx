@@ -319,13 +319,23 @@ export function LandingPage() {
           <div className="relative flex flex-col justify-between gap-6 border-b border-white/10 pb-8 lg:flex-row lg:items-end">
             <SectionHeading
               tone="dark"
-              eyebrow="How it works"
+              eyebrow={howTab === 'business' ? 'How it works · Businesses' : 'How it works · Talent & Graduates'}
               title={
-                <>
-                  From one sentence <span className="serif-accent text-lime">to verified pay.</span>
-                </>
+                howTab === 'business' ? (
+                  <>
+                    From one sentence <span className="serif-accent text-lime">to verified pay.</span>
+                  </>
+                ) : (
+                  <>
+                    From raw skills <span className="serif-accent text-lime">to paid proof.</span>
+                  </>
+                )
               }
-              description="Whether you are a business hiring help or skilled talent looking for real work, here is how Proof2Pay takes you from start to finish."
+              description={
+                howTab === 'business'
+                  ? 'Describe your business need in plain English. AI structures the work, matches verified talent, and protects payment until you approve.'
+                  : 'Skip the 3-year CV trap. Apply to project gigs or company vacancies with your real skills, get paid safely, and keep verified Proof of Work.'
+              }
             />
 
             <div className="inline-flex w-fit shrink-0 rounded-full border border-white/15 bg-white/5 p-1">
