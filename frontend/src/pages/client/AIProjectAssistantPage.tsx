@@ -3,12 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  ArrowUpRight,
-  Bookmark,
   Briefcase,
-  Calendar,
   Camera,
-  Check,
   CheckCircle2,
   Clock,
   Code2,
@@ -23,6 +19,7 @@ import {
   Mic,
   PenTool,
   Plus,
+  RotateCcw,
   Send,
   ShieldCheck,
   SlidersHorizontal,
@@ -452,7 +449,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               <button
                 type="button"
                 onClick={handleNewChat}
-                title="New AI Brief"
+                title="Start a new brief"
+                aria-label="Start a new brief"
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-forest-700 transition hover:bg-sand"
               >
                 <Plus className="h-4 w-4" />
@@ -460,7 +458,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               <button
                 type="button"
                 onClick={() => setMode('ai')}
-                title="AI Workspace"
+                title="AI Job Specialist Chat"
+                aria-label="AI Job Specialist Chat"
                 className={cn(
                   'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
                   mode === 'ai' ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
@@ -470,30 +469,9 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               </button>
               <button
                 type="button"
-                onClick={() => setShowTapTemplates((p) => !p)}
-                title="Tap & Build Templates"
-                className={cn(
-                  'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
-                  showTapTemplates ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
-                )}
-              >
-                <Bookmark className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowFullDetails((p) => !p)}
-                title="Timeline & Milestones"
-                className={cn(
-                  'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
-                  showFullDetails ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
-                )}
-              >
-                <Calendar className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
                 onClick={handleSwitchToScratch}
-                title="Write from Scratch"
+                title="Write brief from scratch"
+                aria-label="Write brief from scratch"
                 className={cn(
                   'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
                   mode === 'visual' ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
@@ -518,12 +496,17 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             </div>
           </aside>
 
-          {/* 2. MIDDLE COLUMN: BRIEF RESULTS / SPLIT BRANCHES */}
+          {/* 2. MIDDLE COLUMN: GENERATED JOB BRIEFS / SPLIT BRANCHES */}
           <aside className="order-2 flex flex-col gap-4 lg:order-none">
             <div className="flex items-center justify-between px-1 pt-1">
-              <h2 className="font-display text-xl font-bold text-forest-950">Brief Results</h2>
+              <div>
+                <h2 className="font-display text-xl font-bold text-forest-950">Your Job Briefs</h2>
+                <p className="text-[11px] text-forest-700/70">
+                  Separate specialist jobs &amp; budgets
+                </p>
+              </div>
               <select
-                aria-label="Currency"
+                aria-label="Budget currency"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as typeof currency)}
                 className="h-8 rounded-full border border-forest-900/10 bg-white px-3 text-xs font-semibold text-forest-900 focus:outline-none"
@@ -536,10 +519,14 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               </select>
             </div>
 
-            {/* Today: Generated Specialist Branches */}
+            {/* Generated Specialist Branches */}
             <div>
               <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
-                {editableTracks.length > 0 ? 'Today · Split Jobs' : 'Today'}
+                {editableTracks.length > 0
+                  ? `Split into ${editableTracks.length} Specialist Jobs`
+                  : title.trim()
+                    ? 'Current Draft'
+                    : 'Draft Status'}
               </p>
 
               {editableTracks.length > 0 ? (
@@ -564,7 +551,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                 {track.category}
                               </p>
                               <p className="text-[10px] text-forest-700/60">
-                                {track.durationWeeks} weeks · Separate specialist
+                                {track.durationWeeks} weeks timeline
                               </p>
                             </div>
                           </div>
@@ -575,69 +562,81 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                 included ? prev.filter((id) => id !== track.trackId) : [...prev, track.trackId]
                               )
                             }
-                            aria-label={included ? 'Exclude branch' : 'Include branch'}
                             className={cn(
-                              'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition',
+                              'shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition',
                               included
-                                ? 'border-forest-900 bg-forest-900 text-lime'
-                                : 'border-forest-900/15 bg-white text-forest-700'
+                                ? 'bg-forest-900 text-lime'
+                                : 'border border-forest-900/15 bg-white text-forest-700'
                             )}
                           >
-                            {included ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                            {included ? 'Included' : 'Skipped'}
                           </button>
                         </div>
 
                         <div className="mt-3 space-y-2">
-                          <Input
-                            value={track.title}
-                            onChange={(e) =>
-                              setEditableTracks((prev) =>
-                                prev.map((item) =>
-                                  item.trackId === track.trackId ? { ...item, title: e.target.value } : item
+                          <div>
+                            <label className="mb-1 block text-[10px] font-medium text-forest-700/70">
+                              Job Title (editable)
+                            </label>
+                            <Input
+                              value={track.title}
+                              onChange={(e) =>
+                                setEditableTracks((prev) =>
+                                  prev.map((item) =>
+                                    item.trackId === track.trackId ? { ...item, title: e.target.value } : item
+                                  )
                                 )
-                              )
-                            }
-                            className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold text-forest-950"
-                          />
+                              }
+                              className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold text-forest-950"
+                            />
+                          </div>
                           <div className="grid grid-cols-2 gap-2">
-                            <Input
-                              type="number"
-                              min={1}
-                              aria-label={`Min budget ${currency}`}
-                              value={track.budgetMin}
-                              onChange={(e) =>
-                                setEditableTracks((prev) =>
-                                  prev.map((item) =>
-                                    item.trackId === track.trackId
-                                      ? { ...item, budgetMin: Number(e.target.value) || 0 }
-                                      : item
+                            <div>
+                              <label className="mb-1 block text-[10px] font-medium text-forest-700/70">
+                                Min ({currency})
+                              </label>
+                              <Input
+                                type="number"
+                                min={1}
+                                value={track.budgetMin}
+                                onChange={(e) =>
+                                  setEditableTracks((prev) =>
+                                    prev.map((item) =>
+                                      item.trackId === track.trackId
+                                        ? { ...item, budgetMin: Number(e.target.value) || 0 }
+                                        : item
+                                    )
                                   )
-                                )
-                              }
-                              className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
-                            />
-                            <Input
-                              type="number"
-                              min={1}
-                              aria-label={`Max budget ${currency}`}
-                              value={track.budgetMax}
-                              onChange={(e) =>
-                                setEditableTracks((prev) =>
-                                  prev.map((item) =>
-                                    item.trackId === track.trackId
-                                      ? { ...item, budgetMax: Number(e.target.value) || 0 }
-                                      : item
+                                }
+                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[10px] font-medium text-forest-700/70">
+                                Max ({currency})
+                              </label>
+                              <Input
+                                type="number"
+                                min={1}
+                                value={track.budgetMax}
+                                onChange={(e) =>
+                                  setEditableTracks((prev) =>
+                                    prev.map((item) =>
+                                      item.trackId === track.trackId
+                                        ? { ...item, budgetMax: Number(e.target.value) || 0 }
+                                        : item
+                                    )
                                   )
-                                )
-                              }
-                              className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
-                            />
+                                }
+                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
+                              />
+                            </div>
                           </div>
                         </div>
 
                         <div className="mt-3 rounded-2xl bg-lime/25 px-3 py-2">
                           <p className="text-[11px] font-semibold text-forest-950">
-                            {formatCurrency(track.budgetMin, currency)} - {formatCurrency(track.budgetMax, currency)}
+                            Budget: {formatCurrency(track.budgetMin, currency)} - {formatCurrency(track.budgetMax, currency)}
                           </p>
                           <p className="mt-0.5 line-clamp-1 text-[10px] text-forest-800/75">
                             {track.services.join(', ')}
@@ -647,7 +646,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                     )
                   })}
                 </div>
-              ) : (
+              ) : title.trim() ? (
                 <div className="rounded-[24px] border border-forest-900/8 bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
@@ -655,54 +654,54 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                         <Compass className="h-4 w-4" />
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-forest-950">
-                          {title || 'AI Brief Preview'}
-                        </p>
+                        <p className="text-xs font-semibold text-forest-950">{title}</p>
                         <p className="text-[10px] text-forest-700/60">
-                          {country} · {currency}
+                          {country} · {durationWeeks} weeks
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowPreviewModal(true)}
-                      aria-label="Open card preview"
-                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white text-forest-900 transition hover:bg-sand"
-                    >
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </button>
                   </div>
 
-                  <p className="mt-3 text-xs leading-relaxed text-forest-700/80">
-                    {overview ||
-                      'Pitch your business need on the right. If your goal needs design, web, and marketing, we split them into separate jobs automatically.'}
-                  </p>
+                  {overview.trim() && (
+                    <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-forest-700/80">
+                      {overview}
+                    </p>
+                  )}
 
                   <div className="mt-3 rounded-2xl bg-lime/25 px-3 py-2.5">
                     <p className="text-xs font-semibold text-forest-950">
-                      {formatCurrency(budgetMin, currency)} - {formatCurrency(budgetMax, currency)}
+                      Budget: {formatCurrency(budgetMin, currency)} - {formatCurrency(budgetMax, currency)}
                     </p>
                     <p className="text-[10px] text-forest-800/75">
-                      {durationWeeks} weeks · Escrow protected
+                      Escrow protected · Click Preview Job Card below to inspect
                     </p>
                   </div>
+                </div>
+              ) : (
+                <div className="rounded-[24px] border border-dashed border-forest-900/15 bg-white/75 p-4">
+                  <p className="text-xs font-semibold text-forest-950">No jobs drafted yet</p>
+                  <p className="mt-1 text-xs leading-relaxed text-forest-700/75">
+                    Describe what your business needs on the right. If your goal needs multiple crafts (such as a Website and a Logo), we split them into separate specialist jobs here so you can price each one.
+                  </p>
                 </div>
               )}
             </div>
 
-            {/* Starter Examples (matching reference "Yesterday" card) */}
+            {/* Starter Examples */}
             <div>
-              <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">Starter Prompts</p>
+              <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
+                Try a Sample Business Need
+              </p>
               <div className="rounded-[24px] border border-forest-900/8 bg-white p-3.5">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sand text-forest-900">
-                      <Sparkles className="h-3.5 w-3.5" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-forest-950">AI Business Specialist</p>
-                      <p className="text-[10px] text-forest-700/60">Tap any example to fill</p>
-                    </div>
+                <div className="mb-2.5 flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sand text-forest-900">
+                    <Sparkles className="h-3.5 w-3.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-forest-950">Sample Prompts</p>
+                    <p className="text-[10px] text-forest-700/60">
+                      Tap one to fill the prompt box, then press ↑
+                    </p>
                   </div>
                 </div>
 
@@ -733,8 +732,11 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             {/* Top Bar */}
             <div>
               <div className="flex items-center justify-between gap-3 border-b border-forest-900/8 pb-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-forest-900/10 bg-sand/60 text-forest-900">
-                  <Sparkles className="h-4 w-4" />
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-[11px] font-semibold text-forest-900">
+                    <Compass className="h-3.5 w-3.5" />
+                    {country}
+                  </span>
                 </div>
 
                 <h1 className="font-display text-lg font-semibold text-forest-950 sm:text-xl">
@@ -752,10 +754,12 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   <button
                     type="button"
                     onClick={handleNewChat}
-                    aria-label="Reset brief"
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white text-forest-700 transition hover:bg-sand"
+                    title="Reset workspace"
+                    aria-label="Reset workspace"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-forest-900/10 bg-white px-2.5 text-[11px] font-semibold text-forest-700 transition hover:bg-sand"
                   >
-                    <X className="h-4 w-4" />
+                    <RotateCcw className="h-3 w-3" />
+                    Reset
                   </button>
                 </div>
               </div>
@@ -1136,23 +1140,11 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   <div className="space-y-4">
                     {/* User's Pitch Bubble (when submitted) */}
                     {submittedPitch && (
-                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="max-w-xl rounded-2xl border border-forest-900/10 bg-sand/55 px-4 py-3 text-sm leading-relaxed text-forest-950">
-                          {submittedPitch}
-                        </div>
-                        {editableTracks.length > 0 && (
-                          <div className="hidden items-center gap-1.5 sm:flex">
-                            {editableTracks.slice(0, 2).map((t) => (
-                              <div
-                                key={t.trackId}
-                                className="w-28 rounded-xl border border-forest-900/10 bg-white p-2 text-[10px]"
-                              >
-                                <p className="truncate font-semibold text-forest-950">{t.category}</p>
-                                <p className="mt-0.5 truncate text-forest-700/70">{t.title}</p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                      <div className="rounded-2xl border border-forest-900/10 bg-sand/55 px-4 py-3 text-sm leading-relaxed text-forest-950">
+                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-forest-700/65">
+                          Your Business Pitch
+                        </span>
+                        {submittedPitch}
                       </div>
                     )}
 
@@ -1436,10 +1428,20 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
                   )}
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
                     <Briefcase className="h-4 w-4" />
                   </div>
-                  <span className="mt-3 text-xs font-semibold">Tap &amp; Build</span>
+                  <div className="mt-2.5">
+                    <span className="block text-xs font-semibold">Tap &amp; Build</span>
+                    <span
+                      className={cn(
+                        'block text-[10px]',
+                        showTapTemplates ? 'text-white/75' : 'text-forest-700/70'
+                      )}
+                    >
+                      Pick ready templates
+                    </span>
+                  </div>
                 </button>
 
                 <button
@@ -1452,10 +1454,20 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
                   )}
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
                     <PenTool className="h-4 w-4" />
                   </div>
-                  <span className="mt-3 text-xs font-semibold">Write from Scratch</span>
+                  <div className="mt-2.5">
+                    <span className="block text-xs font-semibold">Write from Scratch</span>
+                    <span
+                      className={cn(
+                        'block text-[10px]',
+                        mode === 'visual' ? 'text-white/75' : 'text-forest-700/70'
+                      )}
+                    >
+                      Type your own brief
+                    </span>
+                  </div>
                 </button>
 
                 <button
@@ -1468,23 +1480,41 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
                   )}
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
                     <Mic className="h-4 w-4" />
                   </div>
-                  <span className="mt-3 text-xs font-semibold">
-                    {listening ? 'Listening...' : 'Audio Pitch'}
-                  </span>
+                  <div className="mt-2.5">
+                    <span className="block text-xs font-semibold">
+                      {listening ? 'Stop Voice' : 'Audio Pitch'}
+                    </span>
+                    <span
+                      className={cn(
+                        'block text-[10px]',
+                        listening ? 'text-lime/80' : 'text-forest-700/70'
+                      )}
+                    >
+                      {listening ? 'Recording speech...' : 'Speak instead of typing'}
+                    </span>
+                  </div>
                 </button>
 
                 <button
                   type="button"
+                  disabled={!title.trim() && editableTracks.length === 0}
                   onClick={() => setShowPreviewModal(true)}
-                  className="flex cursor-pointer flex-col items-start justify-between rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-3 text-left text-forest-900 transition hover:bg-sand"
+                  className="flex cursor-pointer flex-col items-start justify-between rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-3 text-left text-forest-900 transition hover:bg-sand disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
                     <Eye className="h-4 w-4" />
                   </div>
-                  <span className="mt-3 text-xs font-semibold">Preview Card</span>
+                  <div className="mt-2.5">
+                    <span className="block text-xs font-semibold">Preview Job Card</span>
+                    <span className="block text-[10px] text-forest-700/70">
+                      {title.trim() || editableTracks.length > 0
+                        ? 'See what talent sees'
+                        : 'Draft a brief first'}
+                    </span>
+                  </div>
                 </button>
               </div>
 
@@ -1497,12 +1527,13 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   type="text"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe your business need in everyday words..."
+                  placeholder="Describe what your business needs (e.g. I need a website and logo for my bakery)..."
                   className="min-w-0 flex-1 bg-transparent text-sm text-forest-950 placeholder:text-forest-700/55 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleVoicePitch}
+                  title="Speak your business need"
                   aria-label="Voice pitch"
                   className={cn(
                     'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition',
@@ -1513,9 +1544,14 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 </button>
                 <button
                   type="submit"
+                  title={
+                    description.trim().length < 10
+                      ? 'Type at least 10 characters to generate brief'
+                      : 'Generate job brief'
+                  }
                   disabled={analyzeMutation.isPending || description.trim().length < 10}
                   aria-label="Generate job brief"
-                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-forest-950 shadow-xs transition hover:bg-lime disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-forest-900 text-lime transition hover:bg-forest-800 disabled:cursor-not-allowed disabled:bg-white disabled:text-forest-700/40"
                 >
                   {analyzeMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
