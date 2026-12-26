@@ -23,7 +23,6 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   TrendingUp,
   Wallet,
   X,
@@ -695,7 +694,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               <div className="rounded-[24px] border border-forest-900/8 bg-white p-3.5">
                 <div className="mb-2.5 flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sand text-forest-900">
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Briefcase className="h-3.5 w-3.5" />
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-forest-950">Sample Prompts</p>
@@ -824,7 +823,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                     />
                   ) : (
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest-900 font-display text-sm font-bold text-lime">
-                      <Sparkles className="h-5 w-5" />
+                      {(user?.fullName || 'P2').slice(0, 2).toUpperCase()}
                     </div>
                   )}
                   <div>
