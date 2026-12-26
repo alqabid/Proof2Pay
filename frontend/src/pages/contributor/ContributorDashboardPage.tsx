@@ -85,14 +85,47 @@ export function ContributorDashboardPage() {
         />
       </div>
 
-      {/* Skills Demonstrated or Onboarding Prompt */}
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              {hasPortfolioOrSkills ? 'Your Profile Skills' : 'Complete Your Profile First'}
-            </p>
-            {hasPortfolioOrSkills ? (
+      {/* Skills Demonstrated or 3-Step Talent Onboarding */}
+      {!hasPortfolioOrSkills ? (
+        <Card>
+          <CardContent className="space-y-4 p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-forest-700/65">
+                  Getting Started · Talent Account
+                </p>
+                <h2 className="mt-1 font-display text-lg font-bold text-forest-950">
+                  3 steps to land your first verified job
+                </h2>
+              </div>
+              <Button size="sm" asChild>
+                <Link to="/contributor/settings">Add Skills &amp; Portfolio</Link>
+              </Button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {[
+                { step: '1', title: 'Add skills & samples', text: 'List what you can build and attach GitHub, Behance, or live links.' },
+                { step: '2', title: 'Apply to Jobs or Vacancies', text: 'Pick fixed-scope project briefs or ongoing company roles.' },
+                { step: '3', title: 'Earn Proof of Work', text: 'Deliver approved work to unlock escrow pay and a verified certificate.' },
+              ].map((item) => (
+                <div key={item.step} className="rounded-2xl border border-forest-900/10 bg-sand/45 p-4">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest-900 text-xs font-bold text-lime">
+                    {item.step}
+                  </span>
+                  <p className="mt-2 font-display text-sm font-semibold text-forest-950">{item.title}</p>
+                  <p className="mt-1 text-xs text-forest-700/75">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Your Profile Skills
+              </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {userSkills.map((skill) => (
                   <Badge key={skill} variant="default">
@@ -101,19 +134,15 @@ export function ContributorDashboardPage() {
                   </Badge>
                 ))}
               </div>
-            ) : (
-              <p className="mt-1.5 text-sm text-slate-600">
-                Add your skills, portfolio links, or CV so Proof2Pay can match you with relevant jobs.
-              </p>
-            )}
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link to={hasPortfolioOrSkills && user?.id ? `/contributors/${user.id}` : '/contributor/settings'}>
-              {hasPortfolioOrSkills ? 'View Public Profile' : 'Add Skills & Portfolio'}
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link to={user?.id ? `/contributors/${user.id}` : '/contributor/settings'}>
+                View Public Profile
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recommended Jobs (only shown once user has added skills/portfolio) */}
       <section className="space-y-4">

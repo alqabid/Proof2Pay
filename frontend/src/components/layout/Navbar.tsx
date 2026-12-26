@@ -5,7 +5,7 @@ import { Logo } from '@/components/common/Logo'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
-const navLinks = [
+const guestLinks = [
   { to: '/', label: 'Home' },
   { to: '/opportunities', label: 'Jobs' },
   { to: '/hiring', label: 'Vacancies' },
@@ -13,6 +13,28 @@ const navLinks = [
   { to: '/talent', label: 'Talent' },
   { to: '/post-project', label: 'Post with AI' },
 ]
+
+function getRoleLinks(role?: 'client' | 'contributor', userId?: string) {
+  if (role === 'client') {
+    return [
+      { to: '/client/dashboard', label: 'Dashboard' },
+      { to: '/client/ai-assistant', label: 'Post with AI' },
+      { to: '/client/projects', label: 'My Jobs' },
+      { to: '/hiring', label: 'Vacancies' },
+      { to: '/talent', label: 'Talent' },
+    ]
+  }
+  if (role === 'contributor') {
+    return [
+      { to: '/contributor/dashboard', label: 'Dashboard' },
+      { to: '/opportunities', label: 'Find Jobs' },
+      { to: '/hiring', label: 'Vacancies' },
+      { to: userId ? `/contributors/${userId}` : '/contributor/settings', label: 'My Portfolio' },
+      { to: '/proof-of-work', label: 'Proof of Work' },
+    ]
+  }
+  return guestLinks
+}
 
 /**
  * Title bar blends cleanly into the page at the top (no glass box),
@@ -37,6 +59,7 @@ export function Navbar() {
     setMobileOpen(false)
   }, [location.pathname])
 
+  const navLinks = isAuthenticated && user ? getRoleLinks(user.role, user.id) : guestLinks
   const dashboardPath = user?.role === 'client' ? '/client/dashboard' : '/contributor/dashboard'
   const messagesPath = user?.role === 'client' ? '/client/messages' : user?.role === 'contributor' ? '/contributor/messages' : '/messages'
 
@@ -85,27 +108,28 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          <button
-            type="button"
-            onClick={() => navigate('/opportunities')}
-            aria-label="Search projects"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/20 text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-
-          <Link
-            to={messagesPath}
-            aria-label="Messages"
-            title="Messages"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 text-[13px] font-medium text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
-          >
-            <MessageSquare className="h-4 w-4" />
-            <span>Messages</span>
-          </Link>
+          {(!isAuthenticated || user?.role === 'contributor') && (
+            <button
+              type="button"
+              onClick={() => navigate('/opportunities')}
+              aria-label="Search jobs"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/20 text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          )}
 
           {isAuthenticated && user ? (
             <>
+              <Link
+                to={messagesPath}
+                aria-label="Messages"
+                title="Messages"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 text-[13px] font-medium text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span>Messages</span>
+              </Link>
               <button
                 type="button"
                 onClick={logout}
@@ -117,7 +141,7 @@ export function Navbar() {
                 to={dashboardPath}
                 className="pill-lime-glass-3d group inline-flex h-10 items-center gap-2 rounded-full pl-5 pr-1.5 text-[13px] font-semibold text-forest-950 transition hover:brightness-105"
               >
-                Dashboard
+                {user.role === 'client' ? 'Business Hub' : 'Talent Hub'}
                 <span className="pill-glass-3d flex h-7 w-7 items-center justify-center rounded-full text-lime transition-transform duration-300 group-hover:rotate-45">
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
@@ -180,13 +204,15 @@ export function Navbar() {
               <ArrowUpRight className="h-4 w-4 opacity-50" />
             </NavLink>
           ))}
-          <Link
-            to={messagesPath}
-            className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-lg font-medium text-white/85 transition hover:bg-white/5"
-          >
-            Messages
-            <MessageSquare className="h-4 w-4 opacity-70" />
-          </Link>
+          {isAuthenticated && (
+            <Link
+              to={messagesPath}
+              className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-lg font-medium text-white/85 transition hover:bg-white/5"
+            >
+              Messages
+              <MessageSquare className="h-4 w-4 opacity-70" />
+            </Link>
+          )}
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-4">
             {isAuthenticated ? (
               <>

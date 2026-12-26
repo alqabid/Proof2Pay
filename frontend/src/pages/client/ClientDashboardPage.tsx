@@ -78,23 +78,57 @@ export function ClientDashboardPage() {
         />
       </div>
 
-      {/* AI Assistant Banner */}
-      <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50">
-        <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-base font-semibold text-emerald-950">
-              Not sure what technical services you need next?
-            </h2>
-            <p className="mt-1 text-sm text-emerald-800">
-              Describe your goal in your own words, our AI breaks it down into deliverables, skills,
-              and an indicative budget.
-            </p>
-          </div>
-          <Button asChild className="shrink-0">
-            <Link to="/client/ai-assistant">Launch AI Assistant</Link>
-          </Button>
-        </CardContent>
-      </Card>
+      {/* AI Assistant Banner / New Business Checklist */}
+      {!projects?.length ? (
+        <Card>
+          <CardContent className="space-y-4 p-6">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-forest-700/65">
+                  Getting Started · Business Account
+                </p>
+                <h2 className="mt-1 font-display text-lg font-bold text-forest-950">
+                  3 steps to hire verified talent
+                </h2>
+              </div>
+              <Button asChild className="shrink-0">
+                <Link to="/client/ai-assistant">Start with Post with AI</Link>
+              </Button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {[
+                { step: '1', title: 'Describe your need', text: 'Tell AI what you want built or fixed in plain English.' },
+                { step: '2', title: 'Price each job branch', text: 'Set your own budget range in USD or local currency.' },
+                { step: '3', title: 'Hire & protect payment', text: 'Pick talent by Proof of Work and pay only on approval.' },
+              ].map((item) => (
+                <div key={item.step} className="rounded-2xl border border-forest-900/10 bg-sand/45 p-4">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest-900 text-xs font-bold text-lime">
+                    {item.step}
+                  </span>
+                  <p className="mt-2 font-display text-sm font-semibold text-forest-950">{item.title}</p>
+                  <p className="mt-1 text-xs text-forest-700/75">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50">
+          <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-base font-semibold text-emerald-950">
+                Need another specialist for your business?
+              </h2>
+              <p className="mt-1 text-sm text-emerald-800">
+                Describe your next goal in plain words and our AI splits it into deliverables, skills, and fair budgets.
+              </p>
+            </div>
+            <Button asChild className="shrink-0">
+              <Link to="/client/ai-assistant">Launch AI Assistant</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recommended Talent (only once client has posted a job) */}
       {projects && projects.length > 0 && (
