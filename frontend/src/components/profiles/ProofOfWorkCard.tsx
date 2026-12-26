@@ -83,7 +83,6 @@ export function ProofOfWorkCard({ record }: { record: ProofOfWorkRecord }) {
                   theme === 'silk-ochre'
                     ? 'radial-gradient(85% 95% at 25% 15%, #f5d076 0%, #c87a19 42%, #592607 78%, transparent 100%), radial-gradient(75% 85% at 85% 20%, #e2a63b 0%, #7a3b0c 55%, transparent 100%)'
                     : 'radial-gradient(85% 95% at 25% 15%, #d9f39a 0%, #78a818 45%, #12271c 82%, transparent 100%), radial-gradient(75% 85% at 85% 20%, #b4e628 0%, #1b3a2a 60%, transparent 100%)',
-                filter: 'saturate(1.15)',
               }}
             />
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/35 to-white" />
