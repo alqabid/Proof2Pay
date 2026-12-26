@@ -30,19 +30,18 @@ export function PageHeroHeader({
   return (
     <section className={cn('relative overflow-hidden bg-[#f8f7f3]', className)}>
       <div className="relative mx-auto flex min-h-[420px] max-w-[1440px] flex-col sm:min-h-[460px]">
-        {/* Photographic backdrop with soft edge & bottom fade that binds into #f8f7f3 */}
+        {/* Photographic backdrop with clean dark scrim for text + subtle bottom-only blend into #f8f7f3 */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <img src={image} alt={imageAlt} className="h-full w-full animate-kenburns object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-r from-forest-950/90 via-forest-950/60 to-forest-950/20" />
+          <div className="absolute inset-0 bg-gradient-to-r from-forest-950/92 via-forest-950/70 to-forest-950/30" />
+          <div className="absolute inset-0 bg-gradient-to-b from-forest-950/55 via-forest-950/25 to-forest-950/75" />
           <div
-            className="absolute inset-0"
+            className="absolute inset-x-0 bottom-0 h-20"
             style={{
               background:
-                'linear-gradient(180deg, rgba(12,24,18,0.68) 0%, rgba(12,24,18,0.38) 52%, rgba(248,247,243,0.82) 86%, #f8f7f3 100%)',
+                'linear-gradient(180deg, rgba(248,247,243,0) 0%, rgba(248,247,243,0.55) 55%, #f8f7f3 100%)',
             }}
           />
-          <div className="absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#f8f7f3] to-transparent sm:w-20" />
-          <div className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#f8f7f3] to-transparent sm:w-20" />
         </div>
 
         <div className="h-24 shrink-0 sm:h-28" />
