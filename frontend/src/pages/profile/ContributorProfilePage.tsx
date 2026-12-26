@@ -155,6 +155,59 @@ export function ContributorProfilePage() {
       </section>
 
       <div className="mx-auto max-w-[1300px] space-y-10 px-4 pt-10 sm:px-6">
+        {/* Proof-First Trust & Rating Breakdown */}
+        <Reveal>
+          <Card className="border-forest-900/12">
+            <CardContent className="grid gap-6 p-6 md:grid-cols-[1.2fr_1fr] md:items-center">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={contributor.proofOfWork.length > 0 ? 'default' : 'outline'}>
+                    {contributor.proofOfWork.length > 0
+                      ? `Platform-Verified (${contributor.proofOfWork.length} Proof of Work)`
+                      : 'Newcomer · 0 Platform Jobs Completed Yet'}
+                  </Badge>
+                  {(contributor.resumeText || contributor.socialLinks?.linkedin) && (
+                    <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-medium text-forest-800">
+                      Self-Reported CV / LinkedIn Attached
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-3 font-display text-xl font-semibold text-forest-950">
+                  Rated primarily by real work delivered on Proof2Pay
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-forest-700/80">
+                  Uploaded CVs and LinkedIn summaries help fill out a profile quickly, but Proof2Pay ranks and rates contributors mainly on client-approved deliverables and verified milestones.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-forest-900/10 bg-forest-900 p-4 text-white">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-lime">
+                    Platform Proof (80% Weight)
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold">
+                    {contributor.proofOfWork.length} verified
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-white/65">
+                    {contributor.completedProjectsCount} completed on Proof2Pay
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-forest-900/10 bg-sand/55 p-4 text-forest-950">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
+                    CV / LinkedIn (Self-Reported)
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-bold">
+                    {contributor.resumeText || contributor.socialLinks?.linkedin ? 'Provided' : 'None'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-forest-700/75">
+                    Context only, not platform-verified
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </Reveal>
+
         {/* Skills, Interests, Qualifications */}
         <div className="grid gap-6 md:grid-cols-3">
           <Reveal className="md:col-span-2">
@@ -220,7 +273,12 @@ export function ContributorProfilePage() {
                     <FileText className="h-5 w-5" />
                   </div>
                   <div>
-                    <CardTitle>Resume / CV</CardTitle>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>Resume / CV</CardTitle>
+                      <span className="rounded-full bg-sand px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-forest-700">
+                        Self-Reported · Unverified
+                      </span>
+                    </div>
                     <p className="text-xs text-forest-700/70">
                       {contributor.resumeFilename || 'Uploaded Resume'}
                       {contributor.resumeUpdatedAt ? ` · Updated ${formatDate(contributor.resumeUpdatedAt)}` : ''}

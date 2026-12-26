@@ -35,7 +35,11 @@ export function ContributorCard({ contributor, showMatchScore = false }: Contrib
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <Award className="h-4 w-4 text-lime" />
-            <span>{contributor.proofOfWork.length} Proof of Work</span>
+            <span>
+              {contributor.proofOfWork.length > 0
+                ? `${contributor.proofOfWork.length} Verified Proof`
+                : 'Self-Reported Profile'}
+            </span>
           </div>
 
           <Button size="sm" asChild>

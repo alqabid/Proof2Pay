@@ -49,7 +49,7 @@ export function SignupPage() {
   const location = useLocation()
   const redirectGoogleUser = (location.state as { googleUser?: GoogleAccountResult } | null)?.googleUser
   const initialRole = searchParams.get('role') === 'client' ? 'client' : 'contributor'
-  const { signup, loginWithGoogle } = useAuth()
+  const { signup, loginWithGoogle, isAuthenticated } = useAuth()
   const navigate = useNavigate()
 
   const [step, setStep] = useState<1 | 2>(1)
@@ -79,8 +79,11 @@ export function SignupPage() {
   const [offeredFields, setOfferedFields] = useState<string[]>([])
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   const [linkedinUrl, setLinkedinUrl] = useState('')
+  const [linkedinSummary, setLinkedinSummary] = useState('')
+  const [showLinkedinImport, setShowLinkedinImport] = useState(false)
   const [githubUrl, setGithubUrl] = useState('')
   const [cvFilename, setCvFilename] = useState('')
+  const [pendingCvFile, setPendingCvFile] = useState<File | null>(null)
   const [parsingCv, setParsingCv] = useState(false)
   const [submittingFinal, setSubmittingFinal] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -217,20 +220,25 @@ export function SignupPage() {
   const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setParsingCv(true)
+    setPendingCvFile(file)
+    setCvFilename(file.name)
     setServerError(null)
-    try {
-      const parsed = await contributorService.parseResumeFile(file)
-      setCvFilename(file.name)
-      if (parsed.skills.length) {
-        setSelectedSkills((prev) => Array.from(new Set([...prev, ...parsed.skills])))
+
+    // If user already signed in via Google in Step 1, parse immediately; otherwise parse right after signup()
+    if (isAuthenticated) {
+      setParsingCv(true)
+      try {
+        const parsed = await contributorService.parseResumeFile(file)
+        if (parsed.skills.length) {
+          setSelectedSkills((prev) => Array.from(new Set([...prev, ...parsed.skills])))
+        }
+      } catch (err) {
+        setServerError(err instanceof Error ? err.message : 'Could not parse CV.')
+      } finally {
+        setParsingCv(false)
       }
-    } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Could not parse CV.')
-    } finally {
-      setParsingCv(false)
-      e.target.value = ''
     }
+    e.target.value = ''
   }
 
   const handleFinishContributorSignup = async () => {
@@ -242,7 +250,7 @@ export function SignupPage() {
       if (linkedinUrl.trim()) socialLinks.linkedin = linkedinUrl.trim()
       if (githubUrl.trim()) socialLinks.github = githubUrl.trim()
 
-      await signup({
+      const createdUser = await signup({
         ...step1Data,
         avatarUrl,
         primaryField: offeredFields[0],
@@ -250,7 +258,23 @@ export function SignupPage() {
         skills: selectedSkills,
         socialLinks,
       })
-      navigate('/contributor/settings')
+
+      // Auto-fill portfolio, headline, bio, skills & resume from uploaded CV or LinkedIn summary
+      if (pendingCvFile) {
+        try {
+          await contributorService.parseResumeFile(pendingCvFile)
+        } catch {
+          // Non-blocking: account is created; user can re-upload in Profile Settings
+        }
+      } else if (linkedinSummary.trim().length >= 20) {
+        try {
+          await contributorService.parseResumeText(linkedinSummary.trim(), 'linkedin-import.txt')
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      navigate(`/contributors/${createdUser.id}`)
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Could not complete signup')
     } finally {
@@ -685,31 +709,53 @@ export function SignupPage() {
             </div>
 
             {/* LinkedIn & GitHub */}
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="signup-linkedin" className="inline-flex items-center gap-1.5">
-                  <LinkedInIcon className="h-3.5 w-3.5 text-[#0A66C2]" />
-                  LinkedIn (optional)
-                </Label>
-                <Input
-                  id="signup-linkedin"
-                  placeholder="https://linkedin.com/in/..."
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                />
+            <div className="space-y-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="signup-linkedin" className="inline-flex items-center gap-1.5">
+                    <LinkedInIcon className="h-3.5 w-3.5 text-[#0A66C2]" />
+                    LinkedIn URL (optional)
+                  </Label>
+                  <Input
+                    id="signup-linkedin"
+                    placeholder="https://linkedin.com/in/..."
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="signup-github" className="inline-flex items-center gap-1.5">
+                    <GitHubIcon className="h-3.5 w-3.5 text-forest-900" />
+                    GitHub (optional)
+                  </Label>
+                  <Input
+                    id="signup-github"
+                    placeholder="https://github.com/..."
+                    value={githubUrl}
+                    onChange={(e) => setGithubUrl(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="signup-github" className="inline-flex items-center gap-1.5">
-                  <GitHubIcon className="h-3.5 w-3.5 text-forest-900" />
-                  GitHub (optional)
-                </Label>
-                <Input
-                  id="signup-github"
-                  placeholder="https://github.com/..."
-                  value={githubUrl}
-                  onChange={(e) => setGithubUrl(e.target.value)}
+
+              <button
+                type="button"
+                onClick={() => setShowLinkedinImport((p) => !p)}
+                className="cursor-pointer text-[11px] font-semibold text-[#0A66C2] underline underline-offset-2"
+              >
+                {showLinkedinImport
+                  ? 'Hide LinkedIn bio auto-fill'
+                  : 'Or paste your LinkedIn About / Experience to auto-fill your portfolio'}
+              </button>
+
+              {showLinkedinImport && (
+                <textarea
+                  rows={3}
+                  value={linkedinSummary}
+                  onChange={(e) => setLinkedinSummary(e.target.value)}
+                  placeholder="Paste your LinkedIn About, Skills, or Experience here. We will extract your skills, headline, and portfolio automatically..."
+                  className="w-full rounded-2xl border border-forest-900/15 bg-sand/35 p-3 text-xs text-forest-900 placeholder:text-forest-700/55 focus:border-forest-900 focus:outline-none"
                 />
-              </div>
+              )}
             </div>
 
             {/* Direct CV Upload */}
@@ -731,10 +777,10 @@ export function SignupPage() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-forest-900">
-                    {cvFilename ? `CV uploaded: ${cvFilename}` : 'Upload your CV / Resume (optional)'}
+                    {cvFilename ? `CV ready: ${cvFilename}` : 'Upload CV / Resume to auto-fill portfolio'}
                   </p>
                   <p className="text-[11px] text-forest-700/65">
-                    PDF, DOCX, or TXT, AI extracts your skills automatically
+                    PDF, DOCX, or TXT. Platform Proof of Work still counts highest in your rating.
                   </p>
                 </div>
               </div>
