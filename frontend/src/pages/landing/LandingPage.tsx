@@ -102,7 +102,7 @@ export function LandingPage() {
   return (
     <div className="text-forest-900">
       {/* ───────────────────────── 1. HERO ───────────────────────── */}
-      <section className="px-3 pt-3 sm:px-5 sm:pt-4">
+      <section className="px-3 pt-20 sm:px-5 sm:pt-20">
         <div className="grain relative mx-auto flex min-h-[600px] max-w-[1380px] flex-col overflow-hidden rounded-[24px] bg-forest-900 sm:min-h-[780px] sm:rounded-[32px]">
           {HERO_SCENES.map((s, i) => (
             <div
