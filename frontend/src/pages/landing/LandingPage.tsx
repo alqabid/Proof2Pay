@@ -89,6 +89,7 @@ export function LandingPage() {
   const { data: projects } = useProjects()
   const { data: powRecords } = useProofOfWork()
   const [scene, setScene] = useState(0)
+  const [howTab, setHowTab] = useState<'business' | 'talent'>('business')
 
   useEffect(() => {
     const t = window.setTimeout(() => setScene((s) => (s + 1) % HERO_SCENES.length), SCENE_MS)
@@ -311,55 +312,159 @@ export function LandingPage() {
 
       {/* ───────────────────────── 4. HOW IT WORKS (dark) ───────────────────────── */}
       <section id="how" className="scroll-mt-24 px-3 sm:px-5">
-        <div className="grain relative mx-auto max-w-[1380px] overflow-hidden rounded-[32px] bg-forest-900 px-6 py-20 sm:px-12 lg:py-28">
+        <div className="grain relative mx-auto max-w-[1380px] overflow-hidden rounded-[32px] bg-forest-900 px-6 py-20 sm:px-12 lg:py-24">
           <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border-[34px] border-white/[0.03]" />
           <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border-[28px] border-white/[0.025]" />
 
-          <div className="relative grid gap-14 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
-            <div>
-              <SectionHeading
-                tone="dark"
-                eyebrow="How it works"
-                title={
-                  <>
-                    From a sentence <span className="serif-accent text-lime">to a signed-off job.</span>
-                  </>
-                }
-                description="Most small businesses don't need an agency. They need someone to translate the problem into work that can be done, priced and checked. That's the job our AI does first."
-              />
+          <div className="relative flex flex-col justify-between gap-6 border-b border-white/10 pb-8 lg:flex-row lg:items-end">
+            <SectionHeading
+              tone="dark"
+              eyebrow="How it works"
+              title={
+                <>
+                  From one sentence <span className="serif-accent text-lime">to verified pay.</span>
+                </>
+              }
+              description="Whether you are a business hiring help or skilled talent looking for real work, here is how Proof2Pay takes you from start to finish."
+            />
 
-              <ol className="mt-12 space-y-3">
-                {[
-                  { icon: MessageSquareText, title: 'Say it plainly', text: 'The owner describes the problem in everyday language. No jargon, no forms full of technical words.' },
-                  { icon: FileText, title: 'Get a real brief', text: 'AI identifies the services, deliverables, milestones and an indicative budget in your currency.' },
-                  { icon: Users, title: 'Meet matched talent', text: 'Contributors across the continent are ranked on skills, portfolio and availability, not on years of experience.' },
-                  { icon: BadgeCheck, title: 'Approve, pay, prove', text: 'Milestones are approved by the client, payment is released, and the work joins a Proof of Work record.' },
-                ].map((step, i) => {
+            <div className="inline-flex w-fit shrink-0 rounded-full border border-white/15 bg-white/5 p-1">
+              <button
+                type="button"
+                onClick={() => setHowTab('business')}
+                className={cn(
+                  'cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition',
+                  howTab === 'business'
+                    ? 'bg-lime text-forest-950'
+                    : 'text-white/75 hover:text-white'
+                )}
+              >
+                For Businesses
+              </button>
+              <button
+                type="button"
+                onClick={() => setHowTab('talent')}
+                className={cn(
+                  'cursor-pointer rounded-full px-4 py-2 text-xs font-semibold transition',
+                  howTab === 'talent'
+                    ? 'bg-lime text-forest-950'
+                    : 'text-white/75 hover:text-white'
+                )}
+              >
+                For Talent &amp; Graduates
+              </button>
+            </div>
+          </div>
+
+          <div className="relative mt-10 grid gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+            <div>
+              <ol className="space-y-3">
+                {(howTab === 'business'
+                  ? [
+                      {
+                        icon: MessageSquareText,
+                        title: '1. Explain what you need in plain words',
+                        text: 'Type or speak your business problem. No tech jargon needed. Our AI understands what your business actually needs.',
+                      },
+                      {
+                        icon: FileText,
+                        title: '2. Split into clear jobs & set your budget',
+                        text: 'AI breaks big needs into separate specialist jobs (website, design, marketing) so you can price each part fairly, or post a company vacancy.',
+                      },
+                      {
+                        icon: Users,
+                        title: '3. Pick talent by Proof of Work',
+                        text: 'Review applicants ranked on verified past deliverables and real skills, then message and hire directly.',
+                      },
+                      {
+                        icon: BadgeCheck,
+                        title: '4. Approve milestones & release pay',
+                        text: 'Funds stay safe in escrow until you approve each deliverable. Finished work issues a permanent Proof of Work certificate.',
+                      },
+                    ]
+                  : [
+                      {
+                        icon: Terminal,
+                        title: '1. Build a skill-first profile',
+                        text: 'Add your core skills, portfolio links, or personal projects. You do not need years of formal CV experience to get started.',
+                      },
+                      {
+                        icon: Briefcase,
+                        title: '2. Apply to Project Jobs or Vacancies',
+                        text: 'Browse short milestone-based projects or full-time and part-time company vacancies across 54 African countries.',
+                      },
+                      {
+                        icon: MessageSquareText,
+                        title: '3. Deliver in a clear workspace',
+                        text: 'Chat with the client, submit milestones on time, and receive secure payouts in your preferred currency or Mobile Money.',
+                      },
+                      {
+                        icon: BadgeCheck,
+                        title: '4. Keep your verified Proof of Work',
+                        text: 'Every approved project creates a verifiable certificate you can share with future employers and clients anywhere.',
+                      },
+                    ]
+                ).map((step) => {
                   const Icon = step.icon
                   return (
-                    <Reveal key={step.title} delay={i * 110} variant="left">
-                      <li className="group flex gap-4 rounded-[22px] border border-white/10 bg-white/[0.03] p-5 transition duration-500 hover:border-lime/40 hover:bg-white/[0.06]">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime transition group-hover:bg-lime group-hover:text-forest-950">
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <p className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                            <span className="text-xs font-medium text-white/35">0{i + 1}</span>
-                            {step.title}
-                          </p>
-                          <p className="mt-1 text-sm leading-relaxed text-white/60">{step.text}</p>
-                        </div>
-                      </li>
-                    </Reveal>
+                    <li
+                      key={step.title}
+                      className="group flex gap-4 rounded-[22px] border border-white/10 bg-white/[0.03] p-5 transition duration-300 hover:border-lime/40 hover:bg-white/[0.06]"
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime transition group-hover:bg-lime group-hover:text-forest-950">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="font-display text-base font-semibold text-white sm:text-lg">
+                          {step.title}
+                        </p>
+                        <p className="mt-1 text-sm leading-relaxed text-white/65">{step.text}</p>
+                      </div>
+                    </li>
                   )
                 })}
               </ol>
+
+              {/* 3-pillar plain-English glossary so new users immediately understand the platform */}
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                  <p className="text-xs font-semibold text-lime">Jobs (Project Gigs)</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/60">
+                    Fixed-scope tasks broken down by AI with milestone payouts.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                  <p className="text-xs font-semibold text-lime">Vacancies</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/60">
+                    Ongoing full-time, part-time, or contract roles posted by companies.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                  <p className="text-xs font-semibold text-lime">Proof of Work</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/60">
+                    Client-verified certificates proving real delivered work.
+                  </p>
+                </div>
+              </div>
             </div>
 
             <Reveal variant="zoom" className="lg:sticky lg:top-28 lg:self-start">
               <div className="relative">
                 <BriefDemo className="relative" />
-                <p className="mt-4 text-center text-xs text-white/40">Live preview · real examples from businesses across Africa</p>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4">
+                  <p className="text-xs text-white/70">
+                    {howTab === 'business'
+                      ? 'Ready to turn your idea into structured jobs?'
+                      : 'Ready to find your next project or role?'}
+                  </p>
+                  <Link
+                    to={howTab === 'business' ? '/post-project' : '/opportunities'}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-lime px-4 py-2 text-xs font-semibold text-forest-950 transition hover:bg-lime-soft"
+                  >
+                    {howTab === 'business' ? 'Try AI Assistant' : 'Browse Open Work'}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
             </Reveal>
           </div>
