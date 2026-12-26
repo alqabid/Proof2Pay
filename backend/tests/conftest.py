@@ -10,6 +10,7 @@ os.environ["AI_USE_MOCK_FALLBACK"] = "true"
 
 from app.core.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.middleware.rate_limit import RateLimitMiddleware  # noqa: E402
 
 engine = create_engine(
     "sqlite:///:memory:",
@@ -21,6 +22,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 
 @pytest.fixture(scope="module")
 def client():
+    RateLimitMiddleware.reset_all()
     Base.metadata.create_all(bind=engine)
 
     def override_get_db():

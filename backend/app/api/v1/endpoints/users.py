@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
+import ipaddress
 import re
+import socket
 from urllib.parse import urlparse
 
 import httpx
@@ -288,11 +290,32 @@ def structure_uploaded_work(
     return WorkStructureResponse(**structured)
 
 
+def _is_safe_public_url(raw_url: str) -> bool:
+    """Reject non-HTTP(S) schemes and private/loopback/link-local hosts to prevent SSRF."""
+    parsed = urlparse(raw_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
+        return False
+    try:
+        for info in socket.getaddrinfo(host, None):
+            ip_str = info[4][0]
+            ip_obj = ipaddress.ip_address(ip_str)
+            if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+                return False
+    except OSError:
+        return False
+    return True
+
+
 @router.post("/contributors/work/preview-link", response_model=LinkPreviewResponse)
 def preview_work_link(payload: LinkPreviewRequest):
     raw_url = payload.url.strip()
     if not raw_url.startswith(("http://", "https://")):
         raw_url = f"https://{raw_url}"
+    if not _is_safe_public_url(raw_url):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or restricted URL")
     parsed = urlparse(raw_url)
     domain = (parsed.netloc or raw_url).replace("www.", "")
     title = domain

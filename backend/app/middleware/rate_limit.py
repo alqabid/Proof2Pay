@@ -1,5 +1,6 @@
 from collections import defaultdict
 import time
+import weakref
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -9,12 +10,21 @@ from starlette.middleware.base import BaseHTTPMiddleware
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Proxy-aware sliding-window rate limiter with automatic stale-IP cleanup."""
 
+    _instances: "weakref.WeakSet[RateLimitMiddleware]" = weakref.WeakSet()
+
     def __init__(self, app, max_requests: int = 300, window_seconds: int = 60):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._hits: dict[str, list[float]] = defaultdict(list)
         self._last_prune = time.time()
+        RateLimitMiddleware._instances.add(self)
+
+    @classmethod
+    def reset_all(cls) -> None:
+        """Clear all recorded rate-limit buckets (used by test fixtures)."""
+        for instance in list(cls._instances):
+            instance._hits.clear()
 
     @staticmethod
     def _get_client_ip(request: Request) -> str:
@@ -47,12 +57,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 self._hits.pop(ip, None)
             self._last_prune = now
 
-        recent = [ts for ts in self._hits[client_ip] if ts > window_start]
-        if len(recent) >= self.max_requests:
+        is_sensitive_auth = request.url.path.startswith("/api/v1/auth/") and request.method == "POST"
+        bucket_key = f"auth:{client_ip}" if is_sensitive_auth else client_ip
+        recent = [ts for ts in self._hits[bucket_key] if ts > window_start]
+        limit = 20 if is_sensitive_auth else self.max_requests
+        if len(recent) >= limit:
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Too many requests. Please slow down."},
             )
         recent.append(now)
-        self._hits[client_ip] = recent
+        self._hits[bucket_key] = recent
         return await call_next(request)

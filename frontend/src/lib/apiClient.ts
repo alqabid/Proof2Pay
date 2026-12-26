@@ -5,7 +5,7 @@ const PRODUCTION_FALLBACK_API = 'https://proof2pay-backend.onrender.com/api/v1'
 
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
-  timeout: 45000,
+  timeout: 65000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -32,10 +32,14 @@ apiClient.interceptors.response.use(
       return apiClient.request(config)
     }
 
-    const message =
-      error?.response?.data?.detail ||
-      error?.message ||
-      'An unexpected network error occurred.'
+    const isTimeout =
+      error?.code === 'ECONNABORTED' ||
+      String(error?.message || '').toLowerCase().includes('timeout')
+    const message = isTimeout
+      ? 'The server is waking up from sleep. Please wait a few seconds and try again.'
+      : error?.response?.data?.detail ||
+        error?.message ||
+        'An unexpected network error occurred.'
     const wrapped = new Error(message) as Error & { status?: number }
     wrapped.status = error?.response?.status
     return Promise.reject(wrapped)

@@ -2,7 +2,7 @@ import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
@@ -121,7 +121,11 @@ def verify_whatsapp_code(
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 @router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(
+    payload: RegisterRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -188,7 +192,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.refresh(user)
 
     access_token = create_access_token(user.id, user.role_name)
-    send_transactional_email(
+    background_tasks.add_task(
+        send_transactional_email,
         to_email=user.email,
         subject="Verify your Proof2Pay Africa email",
         html_body=(
@@ -207,6 +212,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/google", response_model=TokenResponse)
 def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    settings = get_settings()
     email = str(payload.email).lower() if payload.email else ""
     full_name = payload.full_name or ""
     avatar_url = payload.avatar_url
@@ -227,6 +233,11 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
         email = identity.email
         full_name = identity.full_name
         avatar_url = identity.avatar_url or avatar_url
+    elif settings.app_env == "production":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Verified Google token is required in production",
+        )
 
     if not email:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Google email or id_token is required")
@@ -314,23 +325,31 @@ class VerifyEmailRequest(BaseModel):
 
 
 @router.post("/forgot-password")
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
     user = db.query(User).filter(User.email == payload.email).first()
     reset_token = create_access_token(user.id, user.role_name) if user else None
-    email_dispatched = False
+    email_dispatched = bool(user and reset_token and settings.resend_api_key)
     if user and reset_token:
-        email_dispatched = send_transactional_email(
+        background_tasks.add_task(
+            send_transactional_email,
             to_email=user.email,
             subject="Reset your Proof2Pay Africa password",
             html_body=(
                 f"<p>Hello {user.full_name},</p>"
-                f"<p>Use this token to reset your Proof2Pay password: <code>{reset_token}</code></p>"
+                f"<p><a href=\"https://proof2pay.vercel.app/reset-password?token={reset_token}\">"
+                "Click here to reset your password</a></p>"
             ),
         )
+    expose_dev_token = settings.app_env != "production" and not email_dispatched
     return {
         "message": f"If an account exists for {payload.email}, a password reset link has been sent.",
         "email_dispatched": email_dispatched,
-        "reset_token": None if email_dispatched else reset_token,
+        "reset_token": reset_token if expose_dev_token else None,
     }
 
 

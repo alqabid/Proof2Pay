@@ -108,6 +108,59 @@ def list_conversations(
     return results
 
 
+def _is_conversation_authorized(db: Session, conv: Conversation, current_user: User) -> bool:
+    """Verify that the user is an owner, applicant, engagement party, or prior participant."""
+    if getattr(current_user, "role_name", None) == "admin":
+        return True
+
+    from app.models.hiring import JobApplication, JobVacancy
+    from app.models.project import Project, ProjectApplication, ProjectEngagement
+
+    project_id = getattr(conv, "project_id", None)
+    if project_id:
+        project = db.get(Project, project_id)
+        if project and project.client_id == current_user.id:
+            return True
+        if db.scalar(
+            select(ProjectEngagement.id).where(
+                ProjectEngagement.project_id == project_id,
+                (ProjectEngagement.client_id == current_user.id)
+                | (ProjectEngagement.contributor_id == current_user.id),
+            )
+        ):
+            return True
+        if db.scalar(
+            select(ProjectApplication.id).where(
+                ProjectApplication.project_id == project_id,
+                ProjectApplication.contributor_id == current_user.id,
+            )
+        ):
+            return True
+
+    vacancy_id = getattr(conv, "vacancy_id", None)
+    if vacancy_id:
+        vacancy = db.get(JobVacancy, vacancy_id)
+        if vacancy and vacancy.poster_id == current_user.id:
+            return True
+        if db.scalar(
+            select(JobApplication.id).where(
+                JobApplication.vacancy_id == vacancy_id,
+                JobApplication.applicant_id == current_user.id,
+            )
+        ):
+            return True
+
+    if db.scalar(
+        select(Message.id).where(
+            Message.conversation_id == conv.id,
+            Message.sender_id == current_user.id,
+        )
+    ):
+        return True
+
+    return False
+
+
 @router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
 def send_message(
     conversation_id: str,
@@ -118,6 +171,8 @@ def send_message(
     conv = db.get(Conversation, conversation_id)
     if not conv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if not _is_conversation_authorized(db, conv, current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized in this conversation")
 
     msg = Message(
         conversation_id=conversation_id,

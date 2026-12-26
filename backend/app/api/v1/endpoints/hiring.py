@@ -173,9 +173,17 @@ def apply_to_vacancy(
 @router.get("/vacancies/{vacancy_id}/applications", response_model=list[VacancyApplicationOut])
 def list_vacancy_applications(
     vacancy_id: str,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ) -> list[VacancyApplicationOut]:
-    """List all applications submitted for a given job vacancy."""
+    """List applications for a vacancy (restricted to vacancy owner when owned by a user)."""
+    vacancy = db.get(JobVacancy, vacancy_id)
+    if not vacancy:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job vacancy not found")
+    if vacancy.poster_id and (
+        not current_user or (current_user.id != vacancy.poster_id and current_user.role_name != "admin")
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view applicants")
     apps = (
         db.query(JobApplication)
         .filter(JobApplication.vacancy_id == vacancy_id)
@@ -189,15 +197,19 @@ def list_vacancy_applications(
 def update_application_status(
     application_id: str,
     payload: ApplicationStatusUpdateRequest,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     """Update a candidate's application status, notify them, and open an interview thread."""
     app = db.get(JobApplication, application_id)
     if not app:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
-    app.status = payload.status
-
     vacancy = db.get(JobVacancy, app.vacancy_id)
+    if vacancy and vacancy.poster_id and (
+        not current_user or (current_user.id != vacancy.poster_id and current_user.role_name != "admin")
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to update application")
+    app.status = payload.status
     if app.applicant_id and vacancy:
         org = (
             vacancy.company_name
