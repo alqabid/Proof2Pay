@@ -8,8 +8,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-lime text-forest-950 shadow-[0_4px_14px_-4px_rgba(150,191,36,0.38)] hover:bg-lime-soft',
-        dark: 'bg-forest-900 text-lime shadow-[0_4px_12px_-4px_rgba(20,36,28,0.24)] hover:bg-forest-800',
+        default: 'bg-lime text-forest-950 shadow-[0_1px_2px_rgba(12,24,18,0.08)] hover:bg-lime-soft',
+        dark: 'bg-forest-900 text-lime shadow-[0_1px_2px_rgba(12,24,18,0.12)] hover:bg-forest-800',
         secondary: 'bg-forest-900/[0.045] text-forest-900 hover:bg-forest-900/[0.08]',
         outline: 'border border-forest-900/10 bg-white/85 text-forest-900 shadow-[0_2px_8px_-3px_rgba(20,36,28,0.06)] hover:border-forest-900/20 hover:bg-white',
         ghost: 'text-forest-800 hover:bg-forest-900/[0.05]',

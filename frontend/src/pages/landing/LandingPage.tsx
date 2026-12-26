@@ -312,9 +312,8 @@ export function LandingPage() {
       {/* ───────────────────────── 4. HOW IT WORKS (dark) ───────────────────────── */}
       <section id="how" className="scroll-mt-24 px-3 sm:px-5">
         <div className="grain relative mx-auto max-w-[1380px] overflow-hidden rounded-[32px] bg-forest-900 px-6 py-20 sm:px-12 lg:py-28">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border-[34px] border-white/[0.04]" />
-          <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border-[28px] border-lime/[0.06]" />
-          <div className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-lime/15 blur-[120px]" />
+          <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border-[34px] border-white/[0.03]" />
+          <div className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border-[28px] border-white/[0.025]" />
 
           <div className="relative grid gap-14 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
             <div>
@@ -359,7 +358,6 @@ export function LandingPage() {
 
             <Reveal variant="zoom" className="lg:sticky lg:top-28 lg:self-start">
               <div className="relative">
-                <div className="absolute -inset-4 rounded-[36px] bg-gradient-to-br from-lime/20 via-transparent to-ochre/20 blur-2xl" />
                 <BriefDemo className="relative" />
                 <p className="mt-4 text-center text-xs text-white/40">Live preview · real examples from businesses across Africa</p>
               </div>

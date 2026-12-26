@@ -43,11 +43,6 @@ export function ProjectCard({
         <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
           <Icon className="h-3.5 w-3.5 text-ochre" />
           {shortLabel}
-          {isSample && (
-            <span className="ml-1 rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] text-lime">
-              Sample
-            </span>
-          )}
         </span>
       }
       footer={
@@ -93,11 +88,18 @@ export function ProjectCard({
               .join('')}
           </div>
         )}
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-medium text-white/90">
-            {project.clientBusiness}
-          </span>
-          <BadgeCheck className="h-4 w-4 shrink-0 text-lime" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-white/90">
+              {project.clientBusiness}
+            </span>
+            <BadgeCheck className="h-4 w-4 shrink-0 text-lime" />
+          </div>
+          {isSample && (
+            <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">
+              Sample
+            </span>
+          )}
         </div>
       </div>
 

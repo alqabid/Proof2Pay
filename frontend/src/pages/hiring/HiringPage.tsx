@@ -346,11 +346,11 @@ export function HiringPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-2">
                         {v.id.startsWith('vac-') && (
-                          <Badge variant="outline" className="text-[10px]">
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-forest-700/60">
                             Sample
-                          </Badge>
+                          </span>
                         )}
                         <Badge variant="dark">{v.employmentType}</Badge>
                       </div>
