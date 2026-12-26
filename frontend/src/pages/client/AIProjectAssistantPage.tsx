@@ -1,30 +1,40 @@
 ﻿import { useRef, useState } from 'react'
 import {
+  ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  Bookmark,
   Briefcase,
+  Calendar,
   Camera,
+  Check,
   CheckCircle2,
   Clock,
   Code2,
   Compass,
+  Eye,
   FileText,
   HelpCircle,
+  Layers,
   Loader2,
   Megaphone,
+  MessageSquare,
   Mic,
   PenTool,
   Plus,
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   TrendingUp,
   Wallet,
+  X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ProjectCard } from '@/components/projects/ProjectCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
@@ -129,21 +139,6 @@ const VISUAL_TEMPLATES: QuickTemplate[] = [
     budgetMax: 450,
     durationWeeks: 3,
   },
-  {
-    id: 'custom',
-    label: 'Custom / Other Work',
-    subtitle: 'Enter your own services & skills',
-    category: 'Business & Professional',
-    icon: Briefcase,
-    title: '',
-    overview: '',
-    services: [],
-    skills: [],
-    deliverables: [],
-    budgetMin: 200,
-    budgetMax: 500,
-    durationWeeks: 3,
-  },
 ]
 
 const EXAMPLE_STORIES = [
@@ -158,9 +153,9 @@ const EXAMPLE_STORIES = [
 ]
 
 const BUDGET_PRESETS = [
-  { label: '$100 – $250', min: 100, max: 250 },
-  { label: '$250 – $500', min: 250, max: 500 },
-  { label: '$500 – $1,000', min: 500, max: 1000 },
+  { label: '$100 - $250', min: 100, max: 250 },
+  { label: '$250 - $500', min: 250, max: 500 },
+  { label: '$500 - $1,000', min: 500, max: 1000 },
   { label: '$1,000+', min: 1000, max: 2000 },
 ]
 
@@ -176,21 +171,23 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
   const [authPromptOpen, setAuthPromptOpen] = useState(false)
   const [showFullDetails, setShowFullDetails] = useState(false)
+  const [showTapTemplates, setShowTapTemplates] = useState(false)
+  const [showPreviewModal, setShowPreviewModal] = useState(false)
   const [listening, setListening] = useState(false)
 
-  // Project Builder state (populated by AI diagnosis or written from scratch)
-  const [category] = useState<ServiceCategory>('Technology & Software')
-  const [title, setTitle] = useState(VISUAL_TEMPLATES[0].title)
-  const [overview, setOverview] = useState(VISUAL_TEMPLATES[0].overview)
-  const [services, setServices] = useState<string[]>(VISUAL_TEMPLATES[0].services)
+  // Project Builder state
+  const [category, setCategory] = useState<ServiceCategory>('Technology & Software')
+  const [title, setTitle] = useState('')
+  const [overview, setOverview] = useState('')
+  const [services, setServices] = useState<string[]>([])
   const [serviceDraft, setServiceDraft] = useState('')
-  const [skills, setSkills] = useState<string[]>(VISUAL_TEMPLATES[0].skills)
+  const [skills, setSkills] = useState<string[]>([])
   const [skillDraft, setSkillDraft] = useState('')
-  const [deliverables, setDeliverables] = useState<string[]>(VISUAL_TEMPLATES[0].deliverables)
+  const [deliverables, setDeliverables] = useState<string[]>([])
   const [deliverableDraft, setDeliverableDraft] = useState('')
-  const [budgetMin, setBudgetMin] = useState(VISUAL_TEMPLATES[0].budgetMin)
-  const [budgetMax, setBudgetMax] = useState(VISUAL_TEMPLATES[0].budgetMax)
-  const [durationWeeks, setDurationWeeks] = useState(VISUAL_TEMPLATES[0].durationWeeks)
+  const [budgetMin, setBudgetMin] = useState(250)
+  const [budgetMax, setBudgetMax] = useState(600)
+  const [durationWeeks, setDurationWeeks] = useState(4)
   const [country, setCountry] = useState(user?.country || 'Ghana')
   const [currency, setCurrency] = useState<'USD' | 'GHS' | 'NGN' | 'KES' | 'ZAR' | 'RWF' | 'EGP' | 'XOF'>('USD')
   const [postAs, setPostAs] = useState<'personal' | 'company'>('personal')
@@ -206,6 +203,15 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [editableTracks, setEditableTracks] = useState<ProjectTrack[]>([])
   const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([])
   const [publishingBatch, setPublishingBatch] = useState(false)
+
+  // AI Consultant state
+  const [description, setDescription] = useState('')
+  const [submittedPitch, setSubmittedPitch] = useState('')
+  const [analysis, setAnalysis] = useState<AIProjectAnalysisResponse | null>(null)
+  const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({})
+  const [publishedSuccess, setPublishedSuccess] = useState(false)
+
+  const firstName = user?.fullName?.split(' ')[0] || 'there'
 
   const handleVoicePitch = () => {
     if (listening && recognitionRef.current) {
@@ -256,34 +262,51 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     rec.start()
   }
 
-  const handleSwitchToScratch = () => {
-    setMode('visual')
-    if (title === VISUAL_TEMPLATES[0].title && !analysis) {
-      setTitle('')
-      setOverview('')
-      setServices([])
-      setSkills([])
-      setDeliverables([])
-    }
+  const handleNewChat = () => {
+    setMode('ai')
+    setAnalysis(null)
+    setSubmittedPitch('')
+    setDescription('')
+    setEditableTracks([])
+    setSelectedTrackIds([])
+    setClarificationAnswers({})
+    setPublishedSuccess(false)
+    setShowFullDetails(false)
+    setShowTapTemplates(false)
   }
 
-  // AI Consultant state
-  const [description, setDescription] = useState('')
-  const [analysis, setAnalysis] = useState<AIProjectAnalysisResponse | null>(null)
-  const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({})
-  const [publishedSuccess, setPublishedSuccess] = useState(false)
+  const handleSwitchToScratch = () => {
+    setMode('visual')
+    setShowTapTemplates(false)
+  }
 
-  const handleAnalyze = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const applyTemplate = (tpl: QuickTemplate) => {
+    setCategory(tpl.category)
+    setTitle(tpl.title)
+    setOverview(tpl.overview)
+    setServices(tpl.services)
+    setSkills(tpl.skills)
+    setDeliverables(tpl.deliverables)
+    setBudgetMin(tpl.budgetMin)
+    setBudgetMax(tpl.budgetMax)
+    setDurationWeeks(tpl.durationWeeks)
+    setMode('visual')
+    setShowTapTemplates(false)
+  }
+
+  const handleAnalyze = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
     if (description.trim().length < 10) return
     setPublishedSuccess(false)
+    setMode('ai')
+    setShowTapTemplates(false)
+    setSubmittedPitch(description.trim())
     const result = await analyzeMutation.mutateAsync({
       description,
       country,
       currency: 'USD',
     })
     setAnalysis(result)
-    // Sync AI output straight into editable fields so the user can still add/remove services & skills manually!
     setTitle(result.projectTitle)
     setOverview(result.projectOverview)
     setServices(result.recommendedServices)
@@ -386,7 +409,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     clientBusiness: resolvedBusinessHeader,
     clientAvatarUrl: user?.avatarUrl,
     title: title || 'Your Project Title',
-    overview: overview || 'Tap a card or enter what you need, contributors see a clear summary here.',
+    overview: overview || 'Describe what you need and contributors see a clear summary here.',
     businessContext: '',
     problemStatement: '',
     category,
@@ -395,7 +418,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     deliverables,
     budgetMin,
     budgetMax,
-    currency: 'USD',
+    currency,
     durationWeeks,
     location: `${user?.city || 'Accra'}, ${country}`,
     status: 'open',
@@ -407,319 +430,441 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   return (
     <div
       className={cn(
-        'space-y-6 pb-12',
-        publicShell && 'mx-auto max-w-[1300px] px-4 pt-28 pb-20 sm:px-6'
+        'pb-10',
+        publicShell && 'mx-auto max-w-[1360px] px-3 pt-24 pb-16 sm:px-6 sm:pt-28'
       )}
     >
-      {/* Friendly Header + Mode Switcher */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-forest-700/75">
-            AI Business Brief &amp; Project Builder
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-forest-900 sm:text-3xl">
-            Post a Job, Your Way
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-forest-700/75">
-            Speak or describe what you need in everyday English. We turn it into clear, scoped Jobs with fair budgets so specialists can apply right away.
-          </p>
-        </div>
+      {/* Clean Two-Pane AI Workspace Frame */}
+      <div className="rounded-[32px] border border-forest-900/10 bg-[#f3f2ee] p-3 sm:p-5">
+        <div className="grid gap-4 lg:grid-cols-[54px_300px_1fr] xl:grid-cols-[56px_320px_1fr]">
+          {/* 1. LEFT SLIM ICON RAIL */}
+          <aside className="hidden flex-col items-center justify-between py-2 lg:flex">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label="Go back"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white text-forest-800 transition hover:bg-sand"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
 
-        {/* Mode Switcher: AI Pitch -> Custom Tap & Build vs Write from Scratch */}
-        <div className="inline-flex rounded-full border border-forest-900/10 bg-sand p-1">
-          <button
-            type="button"
-            onClick={() => setMode('ai')}
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
-              mode === 'ai' ? 'bg-forest-900 text-lime shadow-sm' : 'text-forest-800 hover:text-forest-950'
-            )}
-          >
-            <Compass className="h-3.5 w-3.5" />
-            AI Pitch &amp; Tap-to-Select
-          </button>
-          <button
-            type="button"
-            onClick={handleSwitchToScratch}
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
-              mode === 'visual' ? 'bg-forest-900 text-lime shadow-sm' : 'text-forest-800 hover:text-forest-950'
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Write from Scratch
-          </button>
-        </div>
-      </div>
-
-      {publishedSuccess && (
-        <div className="flex flex-col justify-between gap-3 rounded-[24px] border border-lime/60 bg-lime/20 p-5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-900 text-lime">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="font-display text-sm font-semibold text-forest-900">
-                Job Published to Marketplace!
-              </p>
-              <p className="text-xs text-forest-800/75">
-                Builders across Africa can now review your brief, apply, and message you directly.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate('/opportunities')}>
-              Browse Live Jobs
-            </Button>
-            <Button size="sm" onClick={() => navigate('/client/projects')}>
-              My Posted Jobs <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {authPromptOpen && (
-        <div className="flex flex-col justify-between gap-3 rounded-[24px] border border-forest-900/15 bg-sand p-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-display text-sm font-semibold text-forest-900">
-              Your project brief is ready to publish!
-            </p>
-            <p className="text-xs text-forest-700">
-              Sign in or create a free Business account so contributors can apply and message you.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate('/login')}>
-              Sign In
-            </Button>
-            <Button size="sm" onClick={() => navigate('/signup?role=client')}>
-              Create Business Account <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* MODE: Write from Scratch (Clean custom blank inputs right at the top) */}
-      {mode === 'visual' && (
-        <Card>
-          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Write Your Project Brief from Scratch</CardTitle>
-              <CardDescription>
-                Start with a clean slate — type your project title and describe what you need built.
-              </CardDescription>
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => setMode('ai')}>
-              <Compass className="h-3.5 w-3.5" />
-              Use AI Pitch Instead
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="scratch-title">Project Title</Label>
-              <Input
-                id="scratch-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Inventory & Online Ordering Website for My Shop"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="scratch-overview">Describe What You Need Built</Label>
-              <Textarea
-                id="scratch-overview"
-                rows={4}
-                value={overview}
-                onChange={(e) => setOverview(e.target.value)}
-                placeholder="Write clearly what your business needs, who it is for, and what success looks like..."
-              />
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* MODE B: Guided Friendly AI Consultant */}
-      {mode === 'ai' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>1. Tell Us in Everyday English</CardTitle>
-            <CardDescription>
-              Tap a starter story below or write a short sentence. Our AI turns it into a visual plan you can still edit freely.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {EXAMPLE_STORIES.map((story) => (
-                <button
-                  key={story.label}
-                  type="button"
-                  onClick={() => setDescription(story.text)}
-                  className="cursor-pointer rounded-2xl border border-forest-900/10 bg-sand/50 p-3.5 text-left transition hover:bg-sand"
-                >
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/65">
-                    Try example · {story.label}
-                  </span>
-                  <p className="mt-1 line-clamp-2 text-xs text-forest-900">{story.text}</p>
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleAnalyze} className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label htmlFor="business-description">
-                    Speak or type your business problem in your own words
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={handleVoicePitch}
-                    className={cn(
-                      'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all',
-                      listening
-                        ? 'border-forest-900 bg-forest-900 text-lime shadow-sm'
-                        : 'border-forest-900/15 bg-white text-forest-900 hover:bg-sand'
-                    )}
-                  >
-                    {listening ? (
-                      <>
-                        <span className="flex items-end gap-0.5 h-3">
-                          <span className="w-0.5 animate-pulse rounded-full bg-lime h-2" />
-                          <span className="w-0.5 animate-bounce rounded-full bg-lime h-3" />
-                          <span className="w-0.5 animate-pulse rounded-full bg-lime h-2.5" />
-                        </span>
-                        <span>Done Speaking</span>
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="h-3.5 w-3.5" />
-                        <span>Speak Your Pitch</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                {listening && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-forest-900/15 bg-forest-950 px-4 py-2.5 text-xs text-white">
-                    <div className="flex items-center gap-2.5">
-                      <span className="h-2 w-2 animate-ping rounded-full bg-lime" />
-                      <span className="font-medium text-lime">Listening continuously...</span>
-                      <span className="truncate text-white/75">
-                        {interimVoice || 'Speak naturally at your own pace; tap Done Speaking when finished.'}
-                      </span>
-                    </div>
-                  </div>
+            <div className="flex flex-col items-center gap-2 rounded-full border border-forest-900/8 bg-white/85 p-1.5">
+              <button
+                type="button"
+                onClick={handleNewChat}
+                title="New AI Brief"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-forest-700 transition hover:bg-sand"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('ai')}
+                title="AI Workspace"
+                className={cn(
+                  'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
+                  mode === 'ai' ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
                 )}
-                <Textarea
-                  id="business-description"
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. My business isn't growing — I run it locally the normal way and want to modernize it so more customers buy from me..."
+              >
+                <MessageSquare className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTapTemplates((p) => !p)}
+                title="Tap & Build Templates"
+                className={cn(
+                  'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
+                  showTapTemplates ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
+                )}
+              >
+                <Bookmark className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFullDetails((p) => !p)}
+                title="Timeline & Milestones"
+                className={cn(
+                  'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
+                  showFullDetails ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
+                )}
+              >
+                <Calendar className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleSwitchToScratch}
+                title="Write from Scratch"
+                className={cn(
+                  'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition',
+                  mode === 'visual' ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-sand'
+                )}
+              >
+                <FileText className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center gap-2">
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  className="h-10 w-10 rounded-full border border-forest-900/10 object-cover object-top"
                 />
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="w-full space-y-1.5 sm:w-56">
-                  <Label htmlFor="market-country">Market Country</Label>
-                  <Input
-                    id="market-country"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                  />
+              ) : (
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-900 font-display text-xs font-bold text-lime">
+                  {(user?.fullName || 'P2').slice(0, 2).toUpperCase()}
                 </div>
+              )}
+            </div>
+          </aside>
 
-                <Button type="submit" disabled={analyzeMutation.isPending || description.trim().length < 10}>
-                  {analyzeMutation.isPending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Building Visual Brief...
-                    </>
-                  ) : (
-                    <>
-                      <Compass className="h-4 w-4" />
-                      Generate Visual Brief
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
+          {/* 2. MIDDLE COLUMN: BRIEF RESULTS / SPLIT BRANCHES */}
+          <aside className="order-2 flex flex-col gap-4 lg:order-none">
+            <div className="flex items-center justify-between px-1 pt-1">
+              <h2 className="font-display text-xl font-bold text-forest-950">Brief Results</h2>
+              <select
+                aria-label="Currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as typeof currency)}
+                className="h-8 rounded-full border border-forest-900/10 bg-white px-3 text-xs font-semibold text-forest-900 focus:outline-none"
+              >
+                {['USD', 'GHS', 'NGN', 'KES', 'ZAR', 'RWF', 'EGP', 'XOF'].map((cur) => (
+                  <option key={cur} value={cur}>
+                    {cur}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            {/* AI Visual Diagnosis & Milestone Roadmap */}
-            {analysis && (
-              <div className="mt-4 space-y-4 border-t border-forest-900/10 pt-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl bg-sand/60 p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
-                      Problem Identified
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-forest-900">
-                      {analysis.identifiedProblem}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-sand/60 p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
-                      Goal
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-forest-900">
-                      {analysis.primaryObjective}
-                    </p>
-                  </div>
-                </div>
+            {/* Today: Generated Specialist Branches */}
+            <div>
+              <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
+                {editableTracks.length > 0 ? 'Today · Split Jobs' : 'Today'}
+              </p>
 
-                {/* Interactive Solution Checklist (Tick what you agree on) */}
-                {analysis.recommendedServices.length > 0 && (
-                  <div className="rounded-2xl border border-forest-900/10 bg-white/85 p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
-                          Recommended Business &amp; Tech Solutions
-                        </p>
-                        <p className="text-xs text-forest-700">
-                          Tick the solutions you want included. Your budget range updates automatically (or type your own below).
-                        </p>
-                      </div>
-                      <Badge variant="outline">
-                        {services.length} of {analysis.recommendedServices.length} selected
-                      </Badge>
-                    </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {analysis.recommendedServices.map((svc) => {
-                        const checked = services.includes(svc)
-                        return (
+              {editableTracks.length > 0 ? (
+                <div className="space-y-3">
+                  {editableTracks.map((track) => {
+                    const included = selectedTrackIds.includes(track.trackId)
+                    return (
+                      <div
+                        key={track.trackId}
+                        className={cn(
+                          'rounded-[24px] border bg-white p-3.5 transition',
+                          included ? 'border-forest-900/15' : 'border-forest-900/5 opacity-60'
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sand text-forest-900">
+                              <Layers className="h-3.5 w-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-forest-950">
+                                {track.category}
+                              </p>
+                              <p className="text-[10px] text-forest-700/60">
+                                {track.durationWeeks} weeks · Separate specialist
+                              </p>
+                            </div>
+                          </div>
                           <button
-                            key={svc}
                             type="button"
-                            onClick={() => {
-                              const next = checked
-                                ? services.filter((s) => s !== svc)
-                                : [...services, svc]
-                              setServices(next)
-                              const ratio =
-                                analysis.recommendedServices.length > 0
-                                  ? Math.max(0.35, next.length / analysis.recommendedServices.length)
-                                  : 1
-                              const baseMin = analysis.budgetEstimate.minimum ?? 250
-                              const baseMax = analysis.budgetEstimate.maximum ?? 600
-                              setBudgetMin(Math.max(10, Math.round((baseMin * ratio) / 10) * 10))
-                              setBudgetMax(Math.max(20, Math.round((baseMax * ratio) / 10) * 10))
-                            }}
+                            onClick={() =>
+                              setSelectedTrackIds((prev) =>
+                                included ? prev.filter((id) => id !== track.trackId) : [...prev, track.trackId]
+                              )
+                            }
+                            aria-label={included ? 'Exclude branch' : 'Include branch'}
                             className={cn(
-                              'flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition',
-                              checked
-                                ? 'border-forest-900 bg-forest-900 text-white'
-                                : 'border-forest-900/15 bg-sand/40 text-forest-900 hover:bg-sand'
+                              'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition',
+                              included
+                                ? 'border-forest-900 bg-forest-900 text-lime'
+                                : 'border-forest-900/15 bg-white text-forest-700'
                             )}
                           >
-                            <span
-                              className={cn(
-                                'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-bold',
-                                checked
-                                  ? 'border-lime bg-lime text-forest-950'
-                                  : 'border-forest-900/25 bg-white text-transparent'
-                              )}
-                            >
-                              ✓
-                            </span>
-                            <span className="text-xs font-semibold">{svc}</span>
+                            {included ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                          </button>
+                        </div>
+
+                        <div className="mt-3 space-y-2">
+                          <Input
+                            value={track.title}
+                            onChange={(e) =>
+                              setEditableTracks((prev) =>
+                                prev.map((item) =>
+                                  item.trackId === track.trackId ? { ...item, title: e.target.value } : item
+                                )
+                              )
+                            }
+                            className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold text-forest-950"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              type="number"
+                              min={1}
+                              aria-label={`Min budget ${currency}`}
+                              value={track.budgetMin}
+                              onChange={(e) =>
+                                setEditableTracks((prev) =>
+                                  prev.map((item) =>
+                                    item.trackId === track.trackId
+                                      ? { ...item, budgetMin: Number(e.target.value) || 0 }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
+                            />
+                            <Input
+                              type="number"
+                              min={1}
+                              aria-label={`Max budget ${currency}`}
+                              value={track.budgetMax}
+                              onChange={(e) =>
+                                setEditableTracks((prev) =>
+                                  prev.map((item) =>
+                                    item.trackId === track.trackId
+                                      ? { ...item, budgetMax: Number(e.target.value) || 0 }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="mt-3 rounded-2xl bg-lime/25 px-3 py-2">
+                          <p className="text-[11px] font-semibold text-forest-950">
+                            {formatCurrency(track.budgetMin, currency)} - {formatCurrency(track.budgetMax, currency)}
+                          </p>
+                          <p className="mt-0.5 line-clamp-1 text-[10px] text-forest-800/75">
+                            {track.services.join(', ')}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-[24px] border border-forest-900/8 bg-white p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sand text-forest-900">
+                        <Compass className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold text-forest-950">
+                          {title || 'AI Brief Preview'}
+                        </p>
+                        <p className="text-[10px] text-forest-700/60">
+                          {country} · {currency}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPreviewModal(true)}
+                      aria-label="Open card preview"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white text-forest-900 transition hover:bg-sand"
+                    >
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <p className="mt-3 text-xs leading-relaxed text-forest-700/80">
+                    {overview ||
+                      'Pitch your business need on the right. If your goal needs design, web, and marketing, we split them into separate jobs automatically.'}
+                  </p>
+
+                  <div className="mt-3 rounded-2xl bg-lime/25 px-3 py-2.5">
+                    <p className="text-xs font-semibold text-forest-950">
+                      {formatCurrency(budgetMin, currency)} - {formatCurrency(budgetMax, currency)}
+                    </p>
+                    <p className="text-[10px] text-forest-800/75">
+                      {durationWeeks} weeks · Escrow protected
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Starter Examples (matching reference "Yesterday" card) */}
+            <div>
+              <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">Starter Prompts</p>
+              <div className="rounded-[24px] border border-forest-900/8 bg-white p-3.5">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sand text-forest-900">
+                      <Sparkles className="h-3.5 w-3.5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-forest-950">AI Business Specialist</p>
+                      <p className="text-[10px] text-forest-700/60">Tap any example to fill</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {EXAMPLE_STORIES.map((story) => (
+                    <button
+                      key={story.label}
+                      type="button"
+                      onClick={() => {
+                        setMode('ai')
+                        setDescription(story.text)
+                      }}
+                      className="w-full cursor-pointer rounded-2xl border border-forest-900/8 bg-sand/45 p-2.5 text-left transition hover:bg-sand"
+                    >
+                      <p className="text-[11px] font-semibold text-forest-950">{story.label}</p>
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-forest-700/75">
+                        {story.text}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* 3. RIGHT MAIN WORKSPACE CARD */}
+          <main className="order-1 flex min-h-[680px] flex-col justify-between rounded-[28px] border border-forest-900/10 bg-white p-5 sm:p-7 lg:order-none">
+            {/* Top Bar */}
+            <div>
+              <div className="flex items-center justify-between gap-3 border-b border-forest-900/8 pb-4">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-forest-900/10 bg-sand/60 text-forest-900">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+
+                <h1 className="font-display text-lg font-semibold text-forest-950 sm:text-xl">
+                  {mode === 'visual' ? 'Write Brief from Scratch' : 'New Job Brief'}
+                </h1>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => (mode === 'ai' ? handleSwitchToScratch() : setMode('ai'))}
+                    className="cursor-pointer rounded-full border border-forest-900/10 bg-sand/50 px-3 py-1.5 text-[11px] font-semibold text-forest-900 transition hover:bg-sand"
+                  >
+                    {mode === 'ai' ? 'Write from Scratch' : 'Use AI Chat'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNewChat}
+                    aria-label="Reset brief"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white text-forest-700 transition hover:bg-sand"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Alerts */}
+              {publishedSuccess && (
+                <div className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-lime/60 bg-lime/20 p-4 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-900 text-lime">
+                      <CheckCircle2 className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="font-display text-sm font-semibold text-forest-900">
+                        Job Published to Marketplace!
+                      </p>
+                      <p className="text-xs text-forest-800/75">
+                        Specialists across Africa can now review your brief and apply.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => navigate('/opportunities')}>
+                      Browse Live Jobs
+                    </Button>
+                    <Button size="sm" onClick={() => navigate('/client/projects')}>
+                      My Posted Jobs <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {authPromptOpen && (
+                <div className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-forest-900/15 bg-sand p-4 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="font-display text-sm font-semibold text-forest-900">
+                      Your job brief is ready to publish!
+                    </p>
+                    <p className="text-xs text-forest-700">
+                      Sign in or create a free Business account so talent can apply.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => navigate('/login')}>
+                      Sign In
+                    </Button>
+                    <Button size="sm" onClick={() => navigate('/signup?role=client')}>
+                      Create Account <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Conversational Body */}
+              <div className="mt-6 space-y-5">
+                {/* Greeting Header */}
+                <div className="flex items-center gap-3.5">
+                  {user?.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.fullName}
+                      className="h-12 w-12 rounded-full border border-forest-900/10 object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest-900 font-display text-sm font-bold text-lime">
+                      <Sparkles className="h-5 w-5" />
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-sm text-forest-700/75">Hi, {firstName}!</p>
+                    <p className="font-display text-xl font-bold text-forest-950">
+                      {mode === 'visual'
+                        ? 'Write your job brief directly.'
+                        : 'What can I help your business build?'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Tap & Build Templates Drawer */}
+                {showTapTemplates && (
+                  <div className="rounded-2xl border border-forest-900/10 bg-sand/45 p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <p className="text-xs font-semibold text-forest-950">
+                        Tap a starter category to pre-fill
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowTapTemplates(false)}
+                        className="cursor-pointer text-xs text-forest-700 hover:text-forest-950"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {VISUAL_TEMPLATES.map((tpl) => {
+                        const Icon = tpl.icon
+                        return (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => applyTemplate(tpl)}
+                            className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-forest-900/10 bg-white p-3 text-left transition hover:border-forest-900/30"
+                          >
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sand text-forest-900">
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-forest-950">{tpl.label}</p>
+                              <p className="text-[11px] text-forest-700/70">{tpl.subtitle}</p>
+                            </div>
                           </button>
                         )
                       })}
@@ -727,601 +872,688 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   </div>
                 )}
 
-                {/* Split Specialist Project Tracks (Don't force a developer to do graphic design!) */}
-                {editableTracks.length > 1 && (
-                  <div className="rounded-2xl border border-forest-900/15 bg-sand/50 p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/65">
-                          Split into Separate Specialist Projects
-                        </p>
-                        <p className="text-xs text-forest-800">
-                          Your pitch spans multiple crafts. We separated them so each specialist (Designer, Web Developer, Marketer) applies to their own project.
-                        </p>
+                {/* MODE: WRITE FROM SCRATCH */}
+                {mode === 'visual' && (
+                  <div className="space-y-4 rounded-2xl border border-forest-900/10 bg-sand/30 p-4 sm:p-5">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="scratch-title">Job Title</Label>
+                        <Input
+                          id="scratch-title"
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder="e.g. Inventory & Online Ordering Website"
+                        />
                       </div>
-                      <Badge variant="default">
-                        {selectedTrackIds.length} separate {selectedTrackIds.length === 1 ? 'project' : 'projects'}
-                      </Badge>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="market-country">Market Country</Label>
+                        <Input
+                          id="market-country"
+                          value={country}
+                          onChange={(e) => setCountry(e.target.value)}
+                        />
+                      </div>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      {editableTracks.map((track) => {
-                        const included = selectedTrackIds.includes(track.trackId)
-                        return (
-                          <div
-                            key={track.trackId}
-                            className={cn(
-                              'rounded-2xl border p-4 transition-all',
-                              included
-                                ? 'border-forest-900 bg-white shadow-sm'
-                                : 'border-forest-900/10 bg-white/50 opacity-65'
-                            )}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <Badge variant="outline" className="text-[10px]">
-                                {track.category}
-                              </Badge>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="scratch-overview">Describe What You Need Built</Label>
+                      <Textarea
+                        id="scratch-overview"
+                        rows={4}
+                        value={overview}
+                        onChange={(e) => setOverview(e.target.value)}
+                        placeholder="Write clearly what your business needs, who it is for, and what success looks like..."
+                      />
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label>Services Needed</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {services.map((srv) => (
+                            <Badge key={srv} variant="default" className="gap-1.5 pr-2">
+                              {srv}
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setSelectedTrackIds((prev) =>
-                                    included ? prev.filter((id) => id !== track.trackId) : [...prev, track.trackId]
-                                  )
-                                }
-                                className={cn(
-                                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition',
-                                  included
-                                    ? 'bg-forest-900 text-lime'
-                                    : 'bg-sand text-forest-700 hover:bg-forest-900/10'
-                                )}
+                                onClick={() => setServices((prev) => prev.filter((s) => s !== srv))}
+                                className="cursor-pointer hover:text-clay"
                               >
-                                {included ? '✓ Included' : '+ Include'}
+                                ×
                               </button>
-                            </div>
-                            <div className="mt-2.5 space-y-1">
-                              <Label className="text-[10px] text-forest-700/70">Project Title (editable)</Label>
-                              <Input
-                                value={track.title}
-                                onChange={(e) =>
-                                  setEditableTracks((prev) =>
-                                    prev.map((item) =>
-                                      item.trackId === track.trackId
-                                        ? { ...item, title: e.target.value }
-                                        : item
-                                    )
-                                  )
+                            </Badge>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="Add service..."
+                            value={serviceDraft}
+                            onChange={(e) => setServiceDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && serviceDraft.trim()) {
+                                e.preventDefault()
+                                if (!services.includes(serviceDraft.trim())) {
+                                  setServices((p) => [...p, serviceDraft.trim()])
                                 }
-                                className="h-9 text-xs font-semibold text-forest-950"
-                              />
+                                setServiceDraft('')
+                              }
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              if (serviceDraft.trim() && !services.includes(serviceDraft.trim())) {
+                                setServices((p) => [...p, serviceDraft.trim()])
+                              }
+                              setServiceDraft('')
+                            }}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label>Required Skills</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {skills.map((sk) => (
+                            <Badge key={sk} variant="secondary" className="gap-1.5 pr-2">
+                              {sk}
+                              <button
+                                type="button"
+                                onClick={() => setSkills((prev) => prev.filter((s) => s !== sk))}
+                                className="cursor-pointer hover:text-clay"
+                              >
+                                ×
+                              </button>
+                            </Badge>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="Add skill..."
+                            value={skillDraft}
+                            onChange={(e) => setSkillDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && skillDraft.trim()) {
+                                e.preventDefault()
+                                if (!skills.includes(skillDraft.trim())) {
+                                  setSkills((p) => [...p, skillDraft.trim()])
+                                }
+                                setSkillDraft('')
+                              }
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              if (skillDraft.trim() && !skills.includes(skillDraft.trim())) {
+                                setSkills((p) => [...p, skillDraft.trim()])
+                              }
+                              setSkillDraft('')
+                            }}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Budget & Timeline */}
+                    <div className="grid gap-4 rounded-2xl border border-forest-900/10 bg-white p-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label className="inline-flex items-center gap-1.5">
+                          <Wallet className="h-3.5 w-3.5" />
+                          Budget ({formatCurrency(budgetMin, currency)} - {formatCurrency(budgetMax, currency)})
+                        </Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Input
+                            type="number"
+                            min={10}
+                            value={budgetMin}
+                            onChange={(e) => {
+                              const val = Math.max(10, Number(e.target.value) || 10)
+                              setBudgetMin(val)
+                              if (budgetMax < val) setBudgetMax(val)
+                            }}
+                          />
+                          <Input
+                            type="number"
+                            min={10}
+                            value={budgetMax}
+                            onChange={(e) => setBudgetMax(Math.max(10, Number(e.target.value) || 10))}
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {BUDGET_PRESETS.map((b) => (
+                            <button
+                              key={b.label}
+                              type="button"
+                              onClick={() => {
+                                setBudgetMin(b.min)
+                                setBudgetMax(b.max)
+                              }}
+                              className={cn(
+                                'cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                                budgetMin === b.min && budgetMax === b.max
+                                  ? 'bg-forest-900 text-lime'
+                                  : 'bg-sand text-forest-900'
+                              )}
+                            >
+                              {b.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="inline-flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5" />
+                          Timeline ({durationWeeks} weeks)
+                        </Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WEEK_PRESETS.map((w) => (
+                            <button
+                              key={w}
+                              type="button"
+                              onClick={() => setDurationWeeks(w)}
+                              className={cn(
+                                'cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold',
+                                durationWeeks === w
+                                  ? 'bg-forest-900 text-lime'
+                                  : 'bg-sand text-forest-900'
+                              )}
+                            >
+                              {w}w
+                            </button>
+                          ))}
+                          <Input
+                            type="number"
+                            min={1}
+                            max={52}
+                            className="h-7 w-20 text-xs"
+                            value={durationWeeks}
+                            onChange={(e) => setDurationWeeks(Math.max(1, Number(e.target.value) || 1))}
+                          />
+                        </div>
+
+                        <div className="pt-2">
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPostAs('personal')}
+                              className={cn(
+                                'cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold',
+                                postAs === 'personal' ? 'bg-forest-900 text-lime' : 'bg-sand text-forest-900'
+                              )}
+                            >
+                              Self
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPostAs('company')}
+                              className={cn(
+                                'cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold',
+                                postAs === 'company' ? 'bg-forest-900 text-lime' : 'bg-sand text-forest-900'
+                              )}
+                            >
+                              Company
+                            </button>
+                          </div>
+                          {postAs === 'company' && (
+                            <Input
+                              className="mt-2 h-8 text-xs"
+                              placeholder="Company name..."
+                              value={customCompanyName}
+                              onChange={(e) => setCustomCompanyName(e.target.value)}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        onClick={handlePublish}
+                        disabled={
+                          createProjectMutation.isPending ||
+                          publishingBatch ||
+                          !title.trim() ||
+                          (postAs === 'company' && !customCompanyName.trim())
+                        }
+                      >
+                        {createProjectMutation.isPending ? 'Publishing...' : 'Publish Job'}
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* MODE: AI CHAT WORKSPACE */}
+                {mode === 'ai' && (
+                  <div className="space-y-4">
+                    {/* User's Pitch Bubble (when submitted) */}
+                    {submittedPitch && (
+                      <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="max-w-xl rounded-2xl border border-forest-900/10 bg-sand/55 px-4 py-3 text-sm leading-relaxed text-forest-950">
+                          {submittedPitch}
+                        </div>
+                        {editableTracks.length > 0 && (
+                          <div className="hidden items-center gap-1.5 sm:flex">
+                            {editableTracks.slice(0, 2).map((t) => (
+                              <div
+                                key={t.trackId}
+                                className="w-28 rounded-xl border border-forest-900/10 bg-white p-2 text-[10px]"
+                              >
+                                <p className="truncate font-semibold text-forest-950">{t.category}</p>
+                                <p className="mt-0.5 truncate text-forest-700/70">{t.title}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Loading state */}
+                    {analyzeMutation.isPending && (
+                      <div className="flex items-center gap-3 rounded-2xl border border-forest-900/10 bg-sand/40 p-4 text-sm text-forest-900">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Analyzing your business problem and structuring specialist jobs...</span>
+                      </div>
+                    )}
+
+                    {/* AI Specialist Structured Reply */}
+                    {analysis && !analyzeMutation.isPending && (
+                      <div className="space-y-4 rounded-2xl border border-forest-900/10 bg-[#faf9f6] p-4 sm:p-5">
+                        <ol className="space-y-2.5 text-sm leading-relaxed text-forest-900">
+                          <li>
+                            <span className="font-semibold">1. Problem Identified:</span>{' '}
+                            {analysis.identifiedProblem}
+                          </li>
+                          <li>
+                            <span className="font-semibold">2. Goal:</span>{' '}
+                            {analysis.primaryObjective}
+                          </li>
+                        </ol>
+
+                        {/* Interactive Solution Checklist */}
+                        {analysis.recommendedServices.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-semibold text-forest-800">
+                                3. Recommended Services (tick what you want)
+                              </p>
+                              <Badge variant="outline" className="text-[10px]">
+                                {services.length} selected
+                              </Badge>
                             </div>
-                            <p className="mt-1.5 text-xs text-forest-700">{track.whySeparate}</p>
-                            <div className="mt-2.5 flex flex-wrap gap-1">
-                              {track.services.map((s) => (
-                                <span
-                                  key={s}
-                                  className="rounded-full bg-sand px-2 py-0.5 text-[10px] font-medium text-forest-900"
-                                >
-                                  {s}
-                                </span>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {analysis.recommendedServices.map((svc) => {
+                                const checked = services.includes(svc)
+                                return (
+                                  <button
+                                    key={svc}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = checked
+                                        ? services.filter((s) => s !== svc)
+                                        : [...services, svc]
+                                      setServices(next)
+                                      const ratio =
+                                        analysis.recommendedServices.length > 0
+                                          ? Math.max(0.35, next.length / analysis.recommendedServices.length)
+                                          : 1
+                                      const baseMin = analysis.budgetEstimate.minimum ?? 250
+                                      const baseMax = analysis.budgetEstimate.maximum ?? 600
+                                      setBudgetMin(Math.max(10, Math.round((baseMin * ratio) / 10) * 10))
+                                      setBudgetMax(Math.max(20, Math.round((baseMax * ratio) / 10) * 10))
+                                    }}
+                                    className={cn(
+                                      'flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition',
+                                      checked
+                                        ? 'border-forest-900 bg-forest-900 text-white'
+                                        : 'border-forest-900/10 bg-white text-forest-900 hover:bg-sand'
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        'flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold',
+                                        checked
+                                          ? 'border-lime bg-lime text-forest-950'
+                                          : 'border-forest-900/25 bg-white text-transparent'
+                                      )}
+                                    >
+                                      ✓
+                                    </span>
+                                    <span>{svc}</span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Milestones */}
+                        {analysis.suggestedMilestones.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-forest-800">
+                                4. Milestone &amp; Escrow Plan
+                              </p>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-forest-700">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                30% / 40% / 30% Paystack Escrow
+                              </span>
+                            </div>
+                            <div className="grid gap-2.5 sm:grid-cols-3">
+                              {analysis.suggestedMilestones.map((m, idx) => (
+                                <div key={m.id} className="rounded-xl border border-forest-900/10 bg-white p-3">
+                                  <div className="flex items-center justify-between text-[11px]">
+                                    <span className="font-bold text-forest-950">Step {idx + 1}</span>
+                                    <span className="text-forest-700/70">~{m.estimatedDays}d</span>
+                                  </div>
+                                  <p className="mt-1 text-xs font-semibold text-forest-950">{m.title}</p>
+                                </div>
                               ))}
                             </div>
-                            <div className="mt-3 grid grid-cols-2 gap-2">
-                              <div>
-                                <Label className="text-[10px] text-forest-700/70">Min ({currency})</Label>
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  value={track.budgetMin}
-                                  onChange={(e) =>
-                                    setEditableTracks((prev) =>
-                                      prev.map((item) =>
-                                        item.trackId === track.trackId
-                                          ? { ...item, budgetMin: Number(e.target.value) || 0 }
-                                          : item
-                                      )
-                                    )
-                                  }
-                                  className="mt-0.5 h-8 text-xs font-semibold"
-                                />
+                          </div>
+                        )}
+
+                        {/* Clarification questions */}
+                        {analysis.requiresClarification && analysis.clarificationQuestions.length > 0 && (
+                          <div className="space-y-2 rounded-xl border border-ochre/35 bg-ochre/10 p-3.5">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-forest-900">
+                              <HelpCircle className="h-3.5 w-3.5 text-[#9a5b13]" />
+                              Optional quick questions to refine your budget
+                            </div>
+                            {analysis.clarificationQuestions.map((q, idx) => (
+                              <Input
+                                key={idx}
+                                placeholder={q}
+                                value={clarificationAnswers[q] || ''}
+                                onChange={(e) =>
+                                  setClarificationAnswers((prev) => ({ ...prev, [q]: e.target.value }))
+                                }
+                              />
+                            ))}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={handleClarify}
+                              disabled={clarifyMutation.isPending}
+                            >
+                              <Send className="h-3.5 w-3.5" />
+                              Refine Brief
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* Optional full details drawer */}
+                        {showFullDetails && (
+                          <div className="space-y-3 rounded-xl border border-forest-900/10 bg-white p-3.5">
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div className="space-y-1">
+                                <Label className="text-xs">Job Title</Label>
+                                <Input value={title} onChange={(e) => setTitle(e.target.value)} />
                               </div>
-                              <div>
-                                <Label className="text-[10px] text-forest-700/70">Max ({currency})</Label>
+                              <div className="space-y-1">
+                                <Label className="text-xs">Country</Label>
+                                <Input value={country} onChange={(e) => setCountry(e.target.value)} />
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-xs">Deliverables</Label>
+                              <div className="flex gap-2">
                                 <Input
-                                  type="number"
-                                  min={1}
-                                  value={track.budgetMax}
-                                  onChange={(e) =>
-                                    setEditableTracks((prev) =>
-                                      prev.map((item) =>
-                                        item.trackId === track.trackId
-                                          ? { ...item, budgetMax: Number(e.target.value) || 0 }
-                                          : item
-                                      )
-                                    )
-                                  }
-                                  className="mt-0.5 h-8 text-xs font-semibold"
+                                  placeholder="Add deliverable..."
+                                  value={deliverableDraft}
+                                  onChange={(e) => setDeliverableDraft(e.target.value)}
                                 />
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    if (deliverableDraft.trim()) {
+                                      setDeliverables((p) => [...p, deliverableDraft.trim()])
+                                    }
+                                    setDeliverableDraft('')
+                                  }}
+                                >
+                                  <Plus className="h-4 w-4" />
+                                </Button>
                               </div>
                             </div>
                           </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Visual Milestone & Escrow Split Protection */}
-                {analysis.suggestedMilestones.length > 0 && (
-                  <div className="rounded-2xl border border-forest-900/10 bg-white/80 p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/60">
-                        Visual Milestone &amp; Escrow Split Roadmap
-                      </p>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-forest-900/5 px-2.5 py-0.5 text-[11px] font-semibold text-forest-800">
-                        <ShieldCheck className="h-3.5 w-3.5 text-forest-700" />
-                        30% / 40% / 30% Protected Paystack Releases
-                      </span>
-                    </div>
-                    <div className="grid gap-3 md:grid-cols-3">
-                      {analysis.suggestedMilestones.map((m, idx) => (
-                        <div key={m.id} className="rounded-xl border border-forest-900/10 bg-sand/40 p-3">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-forest-900 font-bold text-lime">
-                              {idx + 1}
-                            </span>
-                            <span className="text-[11px] font-medium text-forest-700/70">
-                              ~{m.estimatedDays} days
-                            </span>
-                          </div>
-                          <p className="mt-2 font-display text-xs font-semibold text-forest-900">{m.title}</p>
-                          <p className="mt-1 text-[11px] text-forest-700/75">{m.description}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {analysis.requiresClarification && analysis.clarificationQuestions.length > 0 && (
-                  <div className="space-y-3 rounded-2xl border border-ochre/40 bg-ochre/10 p-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-forest-900">
-                      <HelpCircle className="h-4 w-4 text-[#9a5b13]" />
-                      Optional quick questions to sharpen the budget
-                    </div>
-                    {analysis.clarificationQuestions.map((q, idx) => (
-                      <Input
-                        key={idx}
-                        placeholder={q}
-                        value={clarificationAnswers[q] || ''}
-                        onChange={(e) =>
-                          setClarificationAnswers((prev) => ({ ...prev, [q]: e.target.value }))
-                        }
-                      />
-                    ))}
-                    <Button type="button" variant="outline" size="sm" onClick={handleClarify} disabled={clarifyMutation.isPending}>
-                      <Send className="h-3.5 w-3.5" />
-                      Refine Brief
-                    </Button>
-                  </div>
-                )}
-                {/* Quick Publish + Optional Full Customization Toggle */}
-                <div className="flex flex-col gap-3 rounded-2xl border border-forest-900/15 bg-sand/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setShowFullDetails((prev) => !prev)}
-                    className="cursor-pointer text-left text-xs font-semibold text-forest-800 underline hover:text-forest-950"
-                  >
-                    {showFullDetails
-                      ? 'Hide Advanced Details & Deliverables'
-                      : 'Customize Full Details, Skills & Deliverables (Optional)'}
-                  </button>
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={handlePublish}
-                    disabled={
-                      createProjectMutation.isPending ||
-                      publishingBatch ||
-                      !title.trim()
-                    }
-                  >
-                    {createProjectMutation.isPending || publishingBatch
-                      ? 'Publishing...'
-                      : selectedTrackIds.length > 1
-                        ? `Publish ${selectedTrackIds.length} Separate Jobs`
-                        : 'Publish Job'}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 2. Customize Services, Skills, Budget & Live Preview */}
-      {(mode === 'visual' || showFullDetails || analysis) && (
-      <div className={cn('grid gap-6', (mode === 'visual' || showFullDetails) ? 'lg:grid-cols-[1.25fr_1fr]' : 'lg:grid-cols-1')}>
-        {(mode === 'visual' || showFullDetails) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>2. Services, Skills &amp; Budget (Fully Editable)</CardTitle>
-            <CardDescription>
-              Add or remove any service and skill manually, you are always in control.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-1.5">
-              <Label htmlFor="job-title">Job / Project Title</Label>
-              <Input
-                id="job-title"
-                placeholder="e.g. Pastry Shop Website & Branding"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2.5">
-              <Label>Post this job as</Label>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setPostAs('personal')}
-                  className={cn(
-                    'cursor-pointer rounded-full px-4 py-2.5 text-xs font-semibold transition',
-                    postAs === 'personal'
-                      ? 'pill-glass-3d text-lime'
-                      : 'pill-white-glass-3d text-forest-900'
-                  )}
-                >
-                  Self ({user?.fullName || 'My Name'})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPostAs('company')}
-                  className={cn(
-                    'cursor-pointer rounded-full px-4 py-2.5 text-xs font-semibold transition',
-                    postAs === 'company'
-                      ? 'pill-glass-3d text-lime'
-                      : 'pill-white-glass-3d text-forest-900'
-                  )}
-                >
-                  Company
-                </button>
-              </div>
-              {postAs === 'company' ? (
-                <div className="space-y-1 pt-1">
-                  <Input
-                    id="company-name-input"
-                    placeholder="Type your company or business name..."
-                    value={customCompanyName}
-                    onChange={(e) => setCustomCompanyName(e.target.value)}
-                  />
-                  {!customCompanyName.trim() && (
-                    <p className="text-[11px] font-medium text-[#9a5b13]">
-                      Enter the company name you want shown on this job post.
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-[11px] text-forest-700/75">
-                  Uses your account name <span className="font-semibold text-forest-900">{user?.fullName || 'Your Name'}</span> automatically.
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="job-overview">Short Summary (optional)</Label>
-              <Textarea
-                id="job-overview"
-                rows={2}
-                placeholder="A brief note on what you want done..."
-                value={overview}
-                onChange={(e) => setOverview(e.target.value)}
-              />
-            </div>
-
-            {/* Manual Services */}
-            <div className="space-y-2">
-              <Label>Services Needed</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {services.map((srv) => (
-                  <Badge key={srv} variant="default" className="gap-1.5 pr-2">
-                    {srv}
-                    <button
-                      type="button"
-                      onClick={() => setServices((prev) => prev.filter((s) => s !== srv))}
-                      className="cursor-pointer hover:text-clay"
-                    >
-                      ×
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Add any service (e.g. Logo Design, Tailoring, Video Shoot)..."
-                  value={serviceDraft}
-                  onChange={(e) => setServiceDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && serviceDraft.trim()) {
-                      e.preventDefault()
-                      if (!services.includes(serviceDraft.trim())) setServices((p) => [...p, serviceDraft.trim()])
-                      setServiceDraft('')
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (serviceDraft.trim() && !services.includes(serviceDraft.trim())) {
-                      setServices((p) => [...p, serviceDraft.trim()])
-                    }
-                    setServiceDraft('')
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Manual Required Skills */}
-            <div className="space-y-2">
-              <Label>Required Skills</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {skills.map((sk) => (
-                  <Badge key={sk} variant="secondary" className="gap-1.5 pr-2">
-                    {sk}
-                    <button
-                      type="button"
-                      onClick={() => setSkills((prev) => prev.filter((s) => s !== sk))}
-                      className="cursor-pointer hover:text-clay"
-                    >
-                      ×
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Add any skill (e.g. React, Figma, Modeling, Excel)..."
-                  value={skillDraft}
-                  onChange={(e) => setSkillDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && skillDraft.trim()) {
-                      e.preventDefault()
-                      if (!skills.includes(skillDraft.trim())) setSkills((p) => [...p, skillDraft.trim()])
-                      setSkillDraft('')
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (skillDraft.trim() && !skills.includes(skillDraft.trim())) {
-                      setSkills((p) => [...p, skillDraft.trim()])
-                    }
-                    setSkillDraft('')
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Deliverables */}
-            <div className="space-y-2">
-              <Label>Expected Deliverables</Label>
-              <ul className="space-y-1.5">
-                {deliverables.map((d) => (
-                  <li key={d} className="flex items-center justify-between rounded-xl bg-sand/60 px-3 py-1.5 text-xs font-medium text-forest-900">
-                    <span className="inline-flex items-center gap-1.5">
-                      <FileText className="h-3.5 w-3.5 text-lime-deep" />
-                      {d}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setDeliverables((prev) => prev.filter((x) => x !== d))}
-                      className="cursor-pointer text-forest-700/60 hover:text-clay"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Add a deliverable..."
-                  value={deliverableDraft}
-                  onChange={(e) => setDeliverableDraft(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (deliverableDraft.trim()) setDeliverables((p) => [...p, deliverableDraft.trim()])
-                    setDeliverableDraft('')
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Visual Budget & Timeline Chips + Custom Any-Digit Inputs ($10+) */}
-            <div className="space-y-4 rounded-2xl border border-forest-900/10 bg-sand/40 p-4">
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label className="inline-flex items-center gap-1.5">
-                    <Wallet className="h-3.5 w-3.5" />
-                    Your Budget ({formatCurrency(budgetMin, currency)} – {formatCurrency(budgetMax, currency)})
-                  </Label>
-                  <select
-                    aria-label="Budget currency"
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as typeof currency)}
-                    className="h-8 rounded-full border border-forest-900/15 bg-white px-3 text-xs font-semibold text-forest-900 focus:outline-none focus:ring-2 focus:ring-lime"
-                  >
-                    {['USD', 'GHS', 'NGN', 'KES', 'ZAR', 'RWF', 'EGP', 'XOF'].map((cur) => (
-                      <option key={cur} value={cur}>
-                        {cur}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <p className="text-[11px] text-forest-700/70">
-                  Type your own numbers (starting from $10) or tap a quick range below.
-                </p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="budget-min" className="text-[11px] text-forest-700/75">
-                      Minimum ($)
-                    </Label>
-                    <Input
-                      id="budget-min"
-                      type="number"
-                      min={10}
-                      step={1}
-                      value={budgetMin}
-                      onChange={(e) => {
-                        const val = Math.max(10, Number(e.target.value) || 10)
-                        setBudgetMin(val)
-                        if (budgetMax < val) setBudgetMax(val)
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="budget-max" className="text-[11px] text-forest-700/75">
-                      Maximum ($)
-                    </Label>
-                    <Input
-                      id="budget-max"
-                      type="number"
-                      min={10}
-                      step={1}
-                      value={budgetMax}
-                      onChange={(e) => {
-                        const val = Math.max(10, Number(e.target.value) || 10)
-                        setBudgetMax(val)
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {BUDGET_PRESETS.map((b) => {
-                    const active = budgetMin === b.min && budgetMax === b.max
-                    return (
-                      <button
-                        key={b.label}
-                        type="button"
-                        onClick={() => {
-                          setBudgetMin(b.min)
-                          setBudgetMax(b.max)
-                        }}
-                        className={cn(
-                          'cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
-                          active ? 'bg-forest-900 text-lime' : 'bg-white text-forest-900 hover:bg-white/80'
                         )}
-                      >
-                        {b.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
 
-              <div className="space-y-2">
-                <Label className="inline-flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" />
-                  Timeline ({durationWeeks} weeks)
-                </Label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {WEEK_PRESETS.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => setDurationWeeks(w)}
-                      className={cn(
-                        'cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
-                        durationWeeks === w
-                          ? 'pill-glass-3d text-lime'
-                          : 'pill-white-glass-3d text-forest-900'
-                      )}
-                    >
-                      {w} weeks
-                    </button>
-                  ))}
-                  <Input
-                    type="number"
-                    min={1}
-                    max={52}
-                    aria-label="Custom weeks"
-                    className="h-8 w-24 text-xs"
-                    value={durationWeeks}
-                    onChange={(e) => setDurationWeeks(Math.max(1, Number(e.target.value) || 1))}
-                  />
-                </div>
+                        {/* Publish Bar */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-forest-900/10 pt-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPostAs('personal')}
+                              className={cn(
+                                'cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold',
+                                postAs === 'personal' ? 'bg-forest-900 text-lime' : 'bg-white text-forest-900 border border-forest-900/10'
+                              )}
+                            >
+                              Post as Self
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPostAs('company')}
+                              className={cn(
+                                'cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold',
+                                postAs === 'company' ? 'bg-forest-900 text-lime' : 'bg-white text-forest-900 border border-forest-900/10'
+                              )}
+                            >
+                              Company
+                            </button>
+                            {postAs === 'company' && (
+                              <Input
+                                className="h-8 w-44 text-xs"
+                                placeholder="Company name..."
+                                value={customCompanyName}
+                                onChange={(e) => setCustomCompanyName(e.target.value)}
+                              />
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setShowFullDetails((p) => !p)}
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5" />
+                              {showFullDetails ? 'Less' : 'Edit Details'}
+                            </Button>
+                            <Button
+                              type="button"
+                              onClick={handlePublish}
+                              disabled={
+                                createProjectMutation.isPending ||
+                                publishingBatch ||
+                                !title.trim() ||
+                                (postAs === 'company' && !customCompanyName.trim())
+                              }
+                            >
+                              {createProjectMutation.isPending || publishingBatch
+                                ? 'Publishing...'
+                                : selectedTrackIds.length > 1
+                                  ? `Publish ${selectedTrackIds.length} Jobs`
+                                  : 'Publish Job'}
+                              <ArrowRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Voice Listening Banner */}
+                    {listening && (
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-forest-900/15 bg-forest-950 px-4 py-3 text-xs text-white">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-4 items-end gap-0.5">
+                            <span className="h-2 w-1 animate-pulse rounded-full bg-lime" />
+                            <span className="h-4 w-1 animate-bounce rounded-full bg-lime" />
+                            <span className="h-3 w-1 animate-pulse rounded-full bg-lime" />
+                          </span>
+                          <span className="font-semibold text-lime">Listening...</span>
+                          <span className="truncate text-white/75">
+                            {interimVoice || 'Speak naturally about your business need; tap again when finished.'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleVoicePitch}
+                          className="cursor-pointer rounded-full bg-lime px-3 py-1 text-[11px] font-semibold text-forest-950"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              onClick={handlePublish}
-              disabled={
-                createProjectMutation.isPending ||
-                publishingBatch ||
-                !title.trim() ||
-                (postAs === 'company' && !customCompanyName.trim())
-              }
-            >
-              {createProjectMutation.isPending || publishingBatch
-                ? 'Publishing...'
-                : mode === 'ai' && selectedTrackIds.length > 1
-                  ? `Approve & Publish ${selectedTrackIds.length} Separate Projects`
-                  : 'Approve & Publish Project'}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </CardContent>
-        </Card>
-        )}
+            {/* Bottom 4 Action Cards + Rounded Chat Input Bar */}
+            <div className="mt-6 space-y-3 pt-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setShowTapTemplates((p) => !p)}
+                  className={cn(
+                    'flex cursor-pointer flex-col items-start justify-between rounded-2xl border p-3 text-left transition',
+                    showTapTemplates
+                      ? 'border-forest-900 bg-forest-900 text-white'
+                      : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
+                  )}
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                    <Briefcase className="h-4 w-4" />
+                  </div>
+                  <span className="mt-3 text-xs font-semibold">Tap &amp; Build</span>
+                </button>
 
-        {/* Live Card Preview */}
-        <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-forest-700/65">
-            Live Preview (How Talent Sees It)
-          </p>
-          {mode === 'ai' && editableTracks.filter((t) => selectedTrackIds.includes(t.trackId)).length > 1 ? (
-            <div className="space-y-4">
-              {editableTracks
-                .filter((t) => selectedTrackIds.includes(t.trackId))
-                .map((track) => (
-                  <ProjectCard
-                    key={track.trackId}
-                    project={{
-                      ...previewProject,
-                      id: `preview-${track.trackId}`,
-                      category: track.category,
-                      title: track.title || previewProject.title,
-                      overview: track.overview,
-                      services: track.services,
-                      requiredSkills: track.requiredSkills,
-                      deliverables: track.deliverables,
-                      budgetMin: track.budgetMin,
-                      budgetMax: track.budgetMax,
-                      currency,
-                      durationWeeks: track.durationWeeks,
-                    }}
-                  />
-                ))}
+                <button
+                  type="button"
+                  onClick={handleSwitchToScratch}
+                  className={cn(
+                    'flex cursor-pointer flex-col items-start justify-between rounded-2xl border p-3 text-left transition',
+                    mode === 'visual'
+                      ? 'border-forest-900 bg-forest-900 text-white'
+                      : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
+                  )}
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                    <PenTool className="h-4 w-4" />
+                  </div>
+                  <span className="mt-3 text-xs font-semibold">Write from Scratch</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleVoicePitch}
+                  className={cn(
+                    'flex cursor-pointer flex-col items-start justify-between rounded-2xl border p-3 text-left transition',
+                    listening
+                      ? 'border-forest-900 bg-forest-900 text-lime'
+                      : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
+                  )}
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                    <Mic className="h-4 w-4" />
+                  </div>
+                  <span className="mt-3 text-xs font-semibold">
+                    {listening ? 'Listening...' : 'Audio Pitch'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPreviewModal(true)}
+                  className="flex cursor-pointer flex-col items-start justify-between rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-3 text-left text-forest-900 transition hover:bg-sand"
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest-900">
+                    <Eye className="h-4 w-4" />
+                  </div>
+                  <span className="mt-3 text-xs font-semibold">Preview Card</span>
+                </button>
+              </div>
+
+              {/* Rounded Bottom Prompt Bar */}
+              <form
+                onSubmit={handleAnalyze}
+                className="flex items-center gap-2 rounded-full border border-forest-900/10 bg-[#f3f2ee] p-1.5 pl-4"
+              >
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Describe your business need in everyday words..."
+                  className="min-w-0 flex-1 bg-transparent text-sm text-forest-950 placeholder:text-forest-700/55 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleVoicePitch}
+                  aria-label="Voice pitch"
+                  className={cn(
+                    'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition',
+                    listening ? 'bg-forest-900 text-lime' : 'text-forest-700 hover:bg-white'
+                  )}
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
+                <button
+                  type="submit"
+                  disabled={analyzeMutation.isPending || description.trim().length < 10}
+                  aria-label="Generate job brief"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-forest-950 shadow-xs transition hover:bg-lime disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {analyzeMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ArrowUp className="h-4 w-4" />
+                  )}
+                </button>
+              </form>
             </div>
-          ) : (
-            <ProjectCard project={previewProject} />
-          )}
+          </main>
         </div>
       </div>
+
+      {/* Live Preview Modal */}
+      {showPreviewModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-forest-950/50 p-4"
+          onClick={() => setShowPreviewModal(false)}
+        >
+          <div
+            className="w-full max-w-md space-y-3 rounded-[28px] bg-white p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-forest-700/70">
+                How Talent Sees Your Job
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowPreviewModal(false)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-sand text-forest-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ProjectCard project={previewProject} />
+          </div>
+        </div>
       )}
     </div>
   )
