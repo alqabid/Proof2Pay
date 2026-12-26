@@ -50,17 +50,26 @@ export function ContributorProfilePage() {
 
   return (
     <div className="pb-20">
-      {/* Dark Rounded Editorial Profile Hero */}
-      <section className="px-3 pt-3 sm:px-5 sm:pt-4">
-        <div className="grain relative mx-auto max-w-[1380px] overflow-hidden rounded-[32px] bg-forest-900 text-white">
-          <div className="absolute inset-0 overflow-hidden">
-            <img src={heroPhoto} alt={contributor.fullName} className="h-full w-full animate-kenburns object-cover opacity-35" />
-            <div className="absolute inset-0 bg-gradient-to-r from-forest-950/95 via-forest-950/80 to-forest-950/50" />
+      {/* Faded Photographic Profile Hero bound seamlessly into #f8f7f3 */}
+      <section className="relative overflow-hidden bg-[#f8f7f3]">
+        <div className="relative mx-auto max-w-[1440px] text-white">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <img src={heroPhoto} alt={contributor.fullName} className="h-full w-full animate-kenburns object-cover opacity-50" />
+            <div className="absolute inset-0 bg-gradient-to-r from-forest-950/92 via-forest-950/75 to-forest-950/35" />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(12,24,18,0.70) 0%, rgba(12,24,18,0.45) 58%, rgba(248,247,243,0.84) 90%, #f8f7f3 100%)',
+              }}
+            />
+            <div className="absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#f8f7f3] to-transparent sm:w-20" />
+            <div className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#f8f7f3] to-transparent sm:w-20" />
           </div>
 
-          <div className="h-28 shrink-0" />
+          <div className="h-24 shrink-0 sm:h-28" />
 
-          <div className="relative z-10 mx-auto max-w-[1260px] px-6 pb-12 pt-4 sm:px-10">
+          <div className="relative z-10 mx-auto max-w-[1260px] px-6 pb-14 pt-4 sm:px-10">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
               {contributor.avatarUrl ? (
                 <img
