@@ -55,63 +55,6 @@ export function ContributorDashboardPage() {
         </Button>
       </div>
 
-      {/* First-time Getting Started Checklist */}
-      {(!hasPortfolioOrSkills || myApps.length === 0) && (
-        <Card className="border-forest-900/10 bg-white">
-          <CardContent className="p-5 sm:p-6">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-forest-700/60">
-                  Getting Started
-                </p>
-                <h2 className="mt-1 font-display text-lg font-semibold text-forest-900">
-                  3 quick steps to win your first paid work
-                </h2>
-              </div>
-              <Button size="sm" asChild>
-                <Link to={hasPortfolioOrSkills ? '/opportunities' : '/contributor/settings'}>
-                  {hasPortfolioOrSkills ? 'Browse Work' : 'Complete Profile'}
-                </Link>
-              </Button>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {[
-                {
-                  step: '1',
-                  done: hasPortfolioOrSkills,
-                  title: 'Add skills & portfolio',
-                  desc: 'List at least 3 skills and a sample link so clients can match you.',
-                },
-                {
-                  step: '2',
-                  done: myApps.length > 0,
-                  title: 'Apply to a gig or vacancy',
-                  desc: 'Send a short pitch on a scoped project or company role.',
-                },
-                {
-                  step: '3',
-                  done: myPow.length > 0,
-                  title: 'Earn Proof of Work',
-                  desc: 'Deliver milestones, get paid, and unlock a verified certificate.',
-                },
-              ].map((item) => (
-                <div key={item.step} className="rounded-2xl border border-forest-900/8 bg-sand/50 p-3.5">
-                  <span
-                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                      item.done ? 'bg-lime text-forest-950' : 'bg-forest-900 text-lime'
-                    }`}
-                  >
-                    {item.done ? '✓' : item.step}
-                  </span>
-                  <p className="mt-2 font-display text-sm font-semibold text-forest-900">{item.title}</p>
-                  <p className="mt-0.5 text-xs text-forest-700/75">{item.desc}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

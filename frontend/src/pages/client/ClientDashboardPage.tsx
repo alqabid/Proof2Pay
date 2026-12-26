@@ -48,42 +48,6 @@ export function ClientDashboardPage() {
         </Button>
       </div>
 
-      {/* First-time Getting Started Checklist */}
-      {!loadingProjects && (projects?.length ?? 0) === 0 && (
-        <Card className="border-forest-900/10 bg-white">
-          <CardContent className="p-5 sm:p-6">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-forest-700/60">
-                  Getting Started
-                </p>
-                <h2 className="mt-1 font-display text-lg font-semibold text-forest-900">
-                  3 quick steps to hire your first talent
-                </h2>
-              </div>
-              <Button size="sm" asChild>
-                <Link to="/client/ai-assistant">Start with AI</Link>
-              </Button>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {[
-                { step: '1', title: 'Describe your need', desc: 'Tell the AI what your business wants to fix or build.' },
-                { step: '2', title: 'Pick & price branches', desc: 'Choose the exact deliverables and budget per role.' },
-                { step: '3', title: 'Review matched talent', desc: 'Compare Proof of Work and fund your first milestone.' },
-              ].map((item) => (
-                <div key={item.step} className="rounded-2xl border border-forest-900/8 bg-sand/50 p-3.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest-900 text-xs font-bold text-lime">
-                    {item.step}
-                  </span>
-                  <p className="mt-2 font-display text-sm font-semibold text-forest-900">{item.title}</p>
-                  <p className="mt-0.5 text-xs text-forest-700/75">{item.desc}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

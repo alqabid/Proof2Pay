@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Menu, MessageSquare, X } from 'lucide-react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { ArrowUpRight, Menu, MessageSquare, Search, X } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '@/components/common/Logo'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
 const navLinks = [
-  { to: '/opportunities', label: 'Find Work', matchPaths: ['/opportunities', '/hiring'] },
-  { to: '/talent', label: 'Talent' },
+  { to: '/', label: 'Home' },
+  { to: '/opportunities', label: 'Jobs' },
+  { to: '/hiring', label: 'Vacancies' },
   { to: '/proof-of-work', label: 'Proof of Work' },
+  { to: '/talent', label: 'Talent' },
   { to: '/post-project', label: 'Post with AI' },
 ]
 
@@ -21,6 +23,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const { isAuthenticated, user, logout } = useAuth()
+  const navigate = useNavigate()
   const location = useLocation()
 
   useEffect(() => {
@@ -62,41 +65,47 @@ export function Navbar() {
 
         {/* Clean inline links (no nested glass box) */}
         <nav className="hidden items-center gap-1 lg:flex">
-          {navLinks.map((link) => {
-            const isMatched = link.matchPaths
-              ? link.matchPaths.some((p) => location.pathname.startsWith(p))
-              : location.pathname.startsWith(link.to)
-            return (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                className={() =>
-                  cn(
-                    'relative rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-all duration-300',
-                    isMatched
-                      ? 'bg-white/14 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                      : 'text-white/70 hover:text-white'
-                  )
-                }
-              >
-                {link.label}
-              </NavLink>
-            )
-          })}
+          {navLinks.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'relative rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-all duration-300',
+                  isActive
+                    ? 'bg-white/14 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                    : 'text-white/70 hover:text-white'
+                )
+              }
+            >
+              {link.label}
+            </NavLink>
+          ))}
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
+          <button
+            type="button"
+            onClick={() => navigate('/opportunities')}
+            aria-label="Search projects"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/20 text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
+          <Link
+            to={messagesPath}
+            aria-label="Messages"
+            title="Messages"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 text-[13px] font-medium text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
+          >
+            <MessageSquare className="h-4 w-4" />
+            <span>Messages</span>
+          </Link>
+
           {isAuthenticated && user ? (
             <>
-              <Link
-                to={messagesPath}
-                aria-label="Messages"
-                title="Messages"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 text-[13px] font-medium text-white/85 transition hover:border-white/30 hover:bg-black/35 hover:text-white"
-              >
-                <MessageSquare className="h-4 w-4" />
-                <span>Messages</span>
-              </Link>
               <button
                 type="button"
                 onClick={logout}
@@ -171,15 +180,13 @@ export function Navbar() {
               <ArrowUpRight className="h-4 w-4 opacity-50" />
             </NavLink>
           ))}
-          {isAuthenticated && (
-            <Link
-              to={messagesPath}
-              className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-lg font-medium text-white/85 transition hover:bg-white/5"
-            >
-              Messages
-              <MessageSquare className="h-4 w-4 opacity-70" />
-            </Link>
-          )}
+          <Link
+            to={messagesPath}
+            className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-lg font-medium text-white/85 transition hover:bg-white/5"
+          >
+            Messages
+            <MessageSquare className="h-4 w-4 opacity-70" />
+          </Link>
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-4">
             {isAuthenticated ? (
               <>

@@ -4,7 +4,6 @@ import personaKojoImg from '@/assets/persona-kojo.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateFeedback'
 import { Reveal } from '@/components/motion/Reveal'
-import { FindWorkTabs } from '@/components/projects/FindWorkTabs'
 import { ProjectCard } from '@/components/projects/ProjectCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -124,7 +123,7 @@ export function OpportunityDiscoveryPage() {
       />
 
       <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
-        <FindWorkTabs />
+        {/* Category Pills */}
         {/* Category + Sort bar */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
