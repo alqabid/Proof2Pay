@@ -5,44 +5,71 @@ import { cn } from '@/lib/utils'
 interface FadedCarouselRowProps {
   children: ReactNode
   className?: string
-  autoIntervalMs?: number
+  /** Speed in pixels per second for the quiet continuous glide (default: 22px/s). */
+  speedPxPerSec?: number
 }
 
 /**
- * Horizontal auto-gliding carousel with a clean CSS edge-fade mask
- * so the outer edges dissolve naturally into the page background without
- * covering card text in a heavy shadow box.
+ * Seamless, ultra-slow continuous horizontal carousel with a clean edge-fade mask.
+ * Pauses immediately in place while hovered, touched, or focused, and resumes smoothly when released.
  */
 export function FadedCarouselRow({
   children,
   className,
-  autoIntervalMs = 3400,
+  speedPxPerSec = 22,
 }: FadedCarouselRowProps) {
+  const viewportRef = useRef<HTMLDivElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
+  const firstSetRef = useRef<HTMLDivElement | null>(null)
+  const offsetRef = useRef(0)
   const [paused, setPaused] = useState(false)
 
-  const scrollByCard = (dir: -1 | 1) => {
-    const el = trackRef.current
-    if (!el) return
-    const step = 390
-    if (dir === 1 && el.scrollLeft + el.clientWidth >= el.scrollWidth - 16) {
-      el.scrollTo({ left: 0, behavior: 'smooth' })
-      return
+  const applyTransform = (x: number) => {
+    if (trackRef.current) {
+      trackRef.current.style.transform = `translate3d(-${x}px, 0, 0)`
     }
-    if (dir === -1 && el.scrollLeft <= 16) {
-      el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
-      return
-    }
-    el.scrollBy({ left: dir * step, behavior: 'smooth' })
+  }
+
+  const nudgeBy = (dir: -1 | 1) => {
+    const setWidth = firstSetRef.current?.offsetWidth ?? 0
+    if (setWidth <= 0) return
+    const step = 360 * dir
+    let next = offsetRef.current + step
+    if (next < 0) next = setWidth + (next % setWidth)
+    if (next >= setWidth) next = next % setWidth
+    offsetRef.current = next
+    applyTransform(next)
   }
 
   useEffect(() => {
     if (paused) return
-    const timer = window.setInterval(() => {
-      scrollByCard(1)
-    }, autoIntervalMs)
-    return () => window.clearInterval(timer)
-  }, [paused, autoIntervalMs])
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return
+    }
+
+    let rafId = 0
+    let lastTime = performance.now()
+
+    const tick = (now: number) => {
+      const dt = Math.min(now - lastTime, 100)
+      lastTime = now
+
+      const setWidth = firstSetRef.current?.offsetWidth ?? 0
+      if (setWidth > 0) {
+        let next = offsetRef.current + (dt / 1000) * speedPxPerSec
+        if (next >= setWidth) {
+          next -= setWidth
+        }
+        offsetRef.current = next
+        applyTransform(next)
+      }
+
+      rafId = window.requestAnimationFrame(tick)
+    }
+
+    rafId = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [paused, speedPxPerSec])
 
   return (
     <div
@@ -54,10 +81,10 @@ export function FadedCarouselRow({
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
     >
-      {/* Scroll controls */}
+      {/* Manual nudge controls */}
       <button
         type="button"
-        onClick={() => scrollByCard(-1)}
+        onClick={() => nudgeBy(-1)}
         aria-label="Previous cards"
         className="absolute left-1 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white/95 text-forest-900 shadow-sm transition hover:bg-lime sm:flex"
       >
@@ -65,7 +92,7 @@ export function FadedCarouselRow({
       </button>
       <button
         type="button"
-        onClick={() => scrollByCard(1)}
+        onClick={() => nudgeBy(1)}
         aria-label="Next cards"
         className="absolute right-1 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-forest-900/10 bg-white/95 text-forest-900 shadow-sm transition hover:bg-lime sm:flex"
       >
@@ -73,16 +100,23 @@ export function FadedCarouselRow({
       </button>
 
       <div
-        ref={trackRef}
+        ref={viewportRef}
         style={{
           WebkitMaskImage:
             'linear-gradient(to right, transparent 0%, black 28px, black calc(100% - 28px), transparent 100%)',
           maskImage:
             'linear-gradient(to right, transparent 0%, black 28px, black calc(100% - 28px), transparent 100%)',
         }}
-        className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 py-2 sm:px-10"
+        className="overflow-hidden py-2"
       >
-        {children}
+        <div ref={trackRef} className="flex w-max will-change-transform">
+          <div ref={firstSetRef} className="flex shrink-0 gap-5 pr-5">
+            {children}
+          </div>
+          <div aria-hidden className="flex shrink-0 gap-5 pr-5">
+            {children}
+          </div>
+        </div>
       </div>
     </div>
   )
