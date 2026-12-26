@@ -187,8 +187,19 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
+    access_token = create_access_token(user.id, user.role_name)
+    send_transactional_email(
+        to_email=user.email,
+        subject="Verify your Proof2Pay Africa email",
+        html_body=(
+            f"<p>Welcome to Proof2Pay Africa, {user.full_name}!</p>"
+            f"<p><a href=\"https://proof2pay.vercel.app/verify-email?token={access_token}\">"
+            "Click here to verify your email address</a></p>"
+        ),
+    )
+
     return TokenResponse(
-        access_token=create_access_token(user.id, user.role_name),
+        access_token=access_token,
         refresh_token=create_refresh_token(user.id, user.role_name),
         user=_user_out(user),
     )
@@ -355,3 +366,24 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
     user.email_verified = True
     db.commit()
     return {"verified": True}
+
+
+@router.post("/resend-verification")
+def resend_verification(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    sent = False
+    if user and not user.email_verified:
+        token = create_access_token(user.id, user.role_name)
+        sent = send_transactional_email(
+            to_email=user.email,
+            subject="Verify your Proof2Pay Africa email",
+            html_body=(
+                f"<p>Hello {user.full_name},</p>"
+                f"<p><a href=\"https://proof2pay.vercel.app/verify-email?token={token}\">"
+                "Click here to verify your email address</a></p>"
+            ),
+        )
+    return {
+        "message": f"If an unverified account exists for {payload.email}, a verification link has been sent.",
+        "email_dispatched": sent,
+    }

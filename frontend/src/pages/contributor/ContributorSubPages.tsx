@@ -1,6 +1,7 @@
 ﻿import { useRef, useState } from 'react'
 import { CheckCircle2, Eye, FileText, Globe, ImagePlus, Loader2, Plus, Trash2, Upload, Wand2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { KycVerificationCard } from '@/components/common/KycVerificationCard'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
 import { EmptyState, LoadingState, StatusBadge } from '@/components/common/StateFeedback'
 import { GitHubIcon, SOCIAL_PLATFORMS } from '@/components/common/SocialIcons'
@@ -798,6 +799,8 @@ export function ContributorSettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <KycVerificationCard />
     </div>
   )
 }

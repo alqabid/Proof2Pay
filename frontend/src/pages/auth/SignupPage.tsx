@@ -30,6 +30,7 @@ import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
 import { cn } from '@/lib/utils'
 import { authService } from '@/services/authService'
 import { contributorService } from '@/services/contributorService'
+import { storageService } from '@/services/storageService'
 
 const step1Schema = z.object({
   fullName: z.string().min(2, 'Please enter your full name'),
@@ -561,14 +562,19 @@ export function SignupPage() {
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const file = e.target.files?.[0]
                   if (!file) return
-                  const reader = new FileReader()
-                  reader.onload = () => {
-                    if (typeof reader.result === 'string') setAvatarUrl(reader.result)
+                  try {
+                    const uploaded = await storageService.uploadFile(file, 'avatars')
+                    setAvatarUrl(uploaded.url)
+                  } catch {
+                    const reader = new FileReader()
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setAvatarUrl(reader.result)
+                    }
+                    reader.readAsDataURL(file)
                   }
-                  reader.readAsDataURL(file)
                 }}
               />
               <button

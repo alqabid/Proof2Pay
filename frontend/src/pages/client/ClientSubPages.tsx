@@ -2,6 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Camera, CheckCircle2, Star, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { KycVerificationCard } from '@/components/common/KycVerificationCard'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
 import { EmptyState, LoadingState, StatusBadge } from '@/components/common/StateFeedback'
 import { ContributorCard } from '@/components/profiles/ContributorCard'
@@ -13,6 +14,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { useMatchedContributors, usePayments, useProjects } from '@/hooks/useQueries'
+import { apiClient } from '@/lib/apiClient'
 import { env } from '@/lib/env'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { communicationService } from '@/services/communicationService'
@@ -116,20 +118,73 @@ export function ClientMessagesPage() {
 
 export function ClientPaymentsPage() {
   const { data: payments, isLoading } = usePayments()
+  const { data: allProjects } = useProjects()
+  const queryClient = useQueryClient()
+  const [funding, setFunding] = useState(false)
+  const [payNotice, setPayNotice] = useState<string | null>(null)
+
+  const handleFundEscrow = async () => {
+    const targetProject = allProjects?.[0]
+    if (!targetProject) {
+      setPayNotice('Post a job first before funding project escrow.')
+      return
+    }
+    setFunding(true)
+    setPayNotice(null)
+    try {
+      const { data } = await apiClient.post<{
+        id: string
+        checkout_url?: string | null
+        provider_reference?: string | null
+      }>('/payments/initialize', {
+        project_id: targetProject.id,
+        amount: targetProject.budgetMin || 250,
+        currency: targetProject.currency || 'USD',
+        provider: 'paystack',
+        idempotency_key: `p2p-pay-${Date.now()}`,
+      })
+      if (data.checkout_url) {
+        window.open(data.checkout_url, '_blank', 'noopener,noreferrer')
+        setPayNotice(`Paystack checkout opened (Ref: ${data.provider_reference || data.id}).`)
+      } else {
+        setPayNotice(`Escrow payment initialized (Ref: ${data.provider_reference || data.id}).`)
+      }
+      await queryClient.invalidateQueries({ queryKey: ['payments'] })
+    } catch (err) {
+      setPayNotice(err instanceof Error ? err.message : 'Could not initialize Paystack payment.')
+    } finally {
+      setFunding(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-slate-900">Payments &amp; Escrow</h1>
-        <p className="text-sm text-slate-500">
-          Funds are only released when you review and approve deliverables.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-slate-900">Payments &amp; Escrow</h1>
+          <p className="text-sm text-slate-500">
+            Funds are held safely via Paystack and released only when you approve deliverables.
+          </p>
+        </div>
+        <Button onClick={handleFundEscrow} disabled={funding}>
+          {funding ? 'Initializing Paystack...' : 'Fund Escrow via Paystack'}
+        </Button>
       </div>
+      {payNotice && (
+        <div className="rounded-2xl border border-lime/50 bg-lime/20 px-4 py-3 text-xs font-medium text-forest-900">
+          {payNotice}
+        </div>
+      )}
       {isLoading ? (
         <LoadingState />
+      ) : !payments?.length ? (
+        <EmptyState
+          title="No escrow payments yet"
+          description="When you fund a job milestone via Paystack, it will appear here."
+        />
       ) : (
         <div className="space-y-3">
-          {payments?.map((pay) => (
+          {payments.map((pay) => (
             <Card key={pay.id}>
               <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
                 <div>
@@ -138,11 +193,23 @@ export function ClientPaymentsPage() {
                     Contributor: {pay.counterparty} • {formatDate(pay.date)}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className="font-display text-base font-bold text-slate-900">
                     {formatCurrency(pay.amount, pay.currency)}
                   </span>
                   <StatusBadge status={pay.status} />
+                  {pay.status !== 'released' && !pay.id.startsWith('pay-') && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        await apiClient.post(`/payments/${pay.id}/release?payout_channel=momo`)
+                        await queryClient.invalidateQueries({ queryKey: ['payments'] })
+                      }}
+                    >
+                      Release Payout
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -467,7 +534,7 @@ export function ClientSettingsPage() {
                     className={cn(
                       'flex-1 cursor-pointer rounded-full px-3 py-2 text-xs font-semibold transition',
                       publishAs === 'personal'
-                        ? 'pill-glass-3d text-lime'
+                        ? 'bg-forest-900 text-lime shadow-sm'
                         : 'border border-forest-900/15 bg-white/70 text-forest-800'
                     )}
                   >
@@ -480,7 +547,7 @@ export function ClientSettingsPage() {
                     className={cn(
                       'flex-1 cursor-pointer rounded-full px-3 py-2 text-xs font-semibold transition disabled:opacity-40',
                       publishAs === 'company' && companyName.trim()
-                        ? 'pill-glass-3d text-lime'
+                        ? 'bg-forest-900 text-lime shadow-sm'
                         : 'border border-forest-900/15 bg-white/70 text-forest-800'
                     )}
                   >
@@ -512,6 +579,8 @@ export function ClientSettingsPage() {
           </form>
         </CardContent>
       </Card>
+
+      <KycVerificationCard />
     </div>
   )
 }

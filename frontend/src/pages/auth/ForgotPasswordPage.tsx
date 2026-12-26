@@ -17,6 +17,7 @@ const schema = z.object({
 
 export function ForgotPasswordPage() {
   const [message, setMessage] = useState<string | null>(null)
+  const [devResetToken, setDevResetToken] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
@@ -26,6 +27,7 @@ export function ForgotPasswordPage() {
   const onSubmit = async (values: { email: string }) => {
     const res = await authService.requestPasswordReset(values.email)
     setMessage(res.message)
+    setDevResetToken(res.reset_token ?? null)
   }
 
   return (
@@ -37,8 +39,16 @@ export function ForgotPasswordPage() {
       </CardHeader>
       <CardContent className="space-y-4">
         {message && (
-          <div className="rounded-2xl border border-lime/50 bg-lime/20 p-3.5 text-xs font-medium text-forest-900">
-            {message}
+          <div className="space-y-2 rounded-2xl border border-lime/50 bg-lime/20 p-3.5 text-xs font-medium text-forest-900">
+            <p>{message}</p>
+            {devResetToken && (
+              <Link
+                to={`/reset-password?token=${encodeURIComponent(devResetToken)}`}
+                className="inline-flex items-center gap-1 font-semibold underline"
+              >
+                Open Reset Link <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
         )}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

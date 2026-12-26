@@ -163,12 +163,23 @@ export const authService = {
     }
   },
 
-  async requestPasswordReset(email: string): Promise<{ message: string }> {
+  async requestPasswordReset(
+    email: string
+  ): Promise<{ message: string; reset_token?: string | null; email_dispatched?: boolean }> {
     if (env.useMockData) {
       await delay(400)
       return { message: `If an account exists for ${email}, a reset link has been sent.` }
     }
-    const { data } = await apiClient.post<{ message: string }>('/auth/forgot-password', { email })
+    const { data } = await apiClient.post<{
+      message: string
+      reset_token?: string | null
+      email_dispatched?: boolean
+    }>('/auth/forgot-password', { email })
+    return data
+  },
+
+  async resendVerification(email: string): Promise<{ message: string }> {
+    const { data } = await apiClient.post<{ message: string }>('/auth/resend-verification', { email })
     return data
   },
 
