@@ -238,9 +238,9 @@ export function LandingPage() {
           }
         />
 
-        <FadedCarouselRow className="mt-14">
+        <div className="mt-14 grid gap-5 lg:grid-cols-3">
           {/* Kojo */}
-          <Reveal className="lift group glass flex w-[85vw] max-w-[390px] shrink-0 snap-center flex-col overflow-hidden rounded-[30px] p-3 sm:w-[370px]">
+          <Reveal className="lift group glass flex flex-col overflow-hidden rounded-[30px] p-3">
             <div className="relative h-64 overflow-hidden rounded-[24px]">
               <img src={personaKojoImg} alt="Kojo, a self-taught developer, coding on his veranda" className="h-full w-full object-cover transition-transform duration-[1200ms] group-hover:scale-105" />
               <div
@@ -269,7 +269,7 @@ export function LandingPage() {
           </Reveal>
 
           {/* Mr. Mensah, signature lime card */}
-          <Reveal delay={120} className="lift relative flex w-[85vw] max-w-[390px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-[30px] bg-lime p-7 text-forest-950 sm:w-[370px]">
+          <Reveal delay={120} className="lift relative flex flex-col justify-between overflow-hidden rounded-[30px] bg-lime p-7 text-forest-950">
             <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full border-[28px] border-forest-950/[0.06]" />
             <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full border-[22px] border-white/30" />
             <div className="relative">
@@ -294,7 +294,7 @@ export function LandingPage() {
           </Reveal>
 
           {/* Abena */}
-          <Reveal delay={240} className="lift group glass flex w-[85vw] max-w-[390px] shrink-0 snap-center flex-col overflow-hidden rounded-[30px] p-3 sm:w-[370px]">
+          <Reveal delay={240} className="lift group glass flex flex-col overflow-hidden rounded-[30px] p-3">
             <div className="flex flex-1 flex-col p-4 pb-3">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-forest-900/10 px-3 py-1.5 text-[11px] font-semibold text-forest-800">
                 <GraduationCap className="h-3.5 w-3.5" /> Fresh graduate
@@ -322,7 +322,7 @@ export function LandingPage() {
               </div>
             </div>
           </Reveal>
-        </FadedCarouselRow>
+        </div>
       </section>
 
       {/* ───────────────────────── 4. HOW IT WORKS (dark) ───────────────────────── */}
