@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
 from app.models.payment import Payment
+from app.models.project import ProjectEngagement
 from app.models.user import User
 from app.schemas.workflow import PaymentInitializeRequest, PaymentOut
 from app.services.proof_of_work_service import PaymentService
@@ -39,6 +40,21 @@ def initialize_payment(
     )
 
 
+def _is_payment_participant(db: Session, payment: Payment, current_user: User) -> bool:
+    if current_user.role_name == "admin" or payment.payer_id == current_user.id:
+        return True
+    engagement = (
+        db.query(ProjectEngagement)
+        .filter(
+            ProjectEngagement.project_id == payment.project_id,
+            (ProjectEngagement.client_id == current_user.id)
+            | (ProjectEngagement.contributor_id == current_user.id),
+        )
+        .first()
+    )
+    return engagement is not None
+
+
 @router.get("/{payment_id}", response_model=PaymentOut)
 def get_payment(
     payment_id: str,
@@ -48,6 +64,8 @@ def get_payment(
     payment = db.get(Payment, payment_id)
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    if not _is_payment_participant(db, payment, current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
     return payment
 
 
@@ -104,4 +122,6 @@ def dispute_escrow_payment(
     payment = db.get(Payment, payment_id)
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    if not _is_payment_participant(db, payment, current_user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
     return PaymentService.dispute_escrow(db=db, payment=payment, actor_id=current_user.id, reason=reason)
