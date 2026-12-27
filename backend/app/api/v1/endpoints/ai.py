@@ -8,6 +8,8 @@ from app.models.project import Project
 from app.models.user import User
 from app.schemas.ai import (
     AIAnalysisOut,
+    AIChatRequestIn,
+    AIChatResponseOut,
     BusinessRequestIn,
     ClarificationIn,
     GeneratedProjectOut,
@@ -42,6 +44,19 @@ async def recommend_services(
         payload=payload, db=db, user_id=current_user.id if current_user else None
     )
     return AIAnalysisOut(**result.model_dump())
+
+
+@router.post("/chat", response_model=AIChatResponseOut)
+async def chat_with_ai_consultant(
+    payload: AIChatRequestIn,
+    current_user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    return await AIClientService.chat_with_consultant(
+        payload=payload,
+        db=db,
+        user_id=current_user.id if current_user else None,
+    )
 
 
 @router.post("/generate-project", response_model=GeneratedProjectOut)

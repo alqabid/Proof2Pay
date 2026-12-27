@@ -35,13 +35,13 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
 import {
-  useAnalyzeBusinessRequest,
+  useAIChatMessage,
   useCreateProject,
   useSubmitClarifications,
 } from '@/hooks/useQueries'
 import { cn, formatCurrency } from '@/lib/utils'
 import { projectService } from '@/services/projectService'
-import type { AIProjectAnalysisResponse, Project, ProjectTrack, ServiceCategory } from '@/types'
+import type { AIChatMessage, AIProjectAnalysisResponse, Project, ProjectTrack, ServiceCategory } from '@/types'
 
 interface QuickTemplate {
   id: string
@@ -137,15 +137,33 @@ const VISUAL_TEMPLATES: QuickTemplate[] = [
   },
 ]
 
-const EXAMPLE_STORIES = [
+const THINKING_PROMPTS = [
   {
-    label: 'Bakery / Food Shop',
-    text: 'I bake meat pies and cakes in Kumasi. People love them, but I want better branding, social media visibility, and a simple way for customers to order online.',
+    label: 'Modernize an Offline Business',
+    hint: 'Reach customers online & organize daily work',
+    text: 'I run a local business mostly offline and want to look more professional, attract new customers online, and track orders or daily records digitally.',
   },
   {
-    label: 'Fashion / Clothing Brand',
-    text: 'I sell clothes through WhatsApp, and I want a clean lookbook shoot, product catalog, and Instagram growth so more people buy from outside my area.',
+    label: 'Launch Something New',
+    hint: 'Start from zero with clear first steps',
+    text: 'I am launching a new venture from scratch and need help figuring out the brand identity, online presence, and launch assets I should build first.',
   },
+  {
+    label: 'Fix Slow Sales & Visibility',
+    hint: 'Turn quality work into steady buyers',
+    text: 'People like what we offer, but we are not getting consistent inquiries or repeat customers. Help me break down what to improve and who to hire.',
+  },
+  {
+    label: 'Automate Manual Daily Work',
+    hint: 'Replace messy spreadsheets or paper logs',
+    text: 'My team spends too much time handling bookings, stock, or customer follow-ups manually and needs a simple digital tool or workflow.',
+  },
+]
+
+const WELCOME_CHIPS = [
+  'Hi, how does this work?',
+  "I'm not sure what I need yet",
+  'I want to grow my business',
 ]
 
 const BUDGET_PRESETS = [
@@ -160,9 +178,10 @@ const WEEK_PRESETS = [2, 3, 4, 6, 8]
 export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: boolean } = {}) {
   const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
-  const analyzeMutation = useAnalyzeBusinessRequest()
+  const chatMutation = useAIChatMessage()
   const clarifyMutation = useSubmitClarifications()
   const createProjectMutation = useCreateProject()
+  const [previewTimestamp] = useState(() => new Date().toISOString())
 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
   const [authPromptOpen, setAuthPromptOpen] = useState(false)
@@ -195,6 +214,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
       : user?.fullName || 'Your Name'
 
   const recognitionRef = useRef<{ stop: () => void } | null>(null)
+  const chatInputRef = useRef<HTMLInputElement>(null)
+  const chatEndRef = useRef<HTMLDivElement>(null)
   const [interimVoice, setInterimVoice] = useState('')
   const [editableTracks, setEditableTracks] = useState<ProjectTrack[]>([])
   const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([])
@@ -202,7 +223,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
 
   // AI Consultant state
   const [description, setDescription] = useState('')
-  const [submittedPitch, setSubmittedPitch] = useState('')
+  const [chatMessages, setChatMessages] = useState<AIChatMessage[]>([])
   const [analysis, setAnalysis] = useState<AIProjectAnalysisResponse | null>(null)
   const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({})
   const [publishedSuccess, setPublishedSuccess] = useState(false)
@@ -261,7 +282,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const handleNewChat = () => {
     setMode('ai')
     setAnalysis(null)
-    setSubmittedPitch('')
+    setChatMessages([])
     setDescription('')
     setEditableTracks([])
     setSelectedTrackIds([])
@@ -290,18 +311,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     setShowTapTemplates(false)
   }
 
-  const handleAnalyze = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
-    if (description.trim().length < 10) return
-    setPublishedSuccess(false)
-    setMode('ai')
-    setShowTapTemplates(false)
-    setSubmittedPitch(description.trim())
-    const result = await analyzeMutation.mutateAsync({
-      description,
-      country,
-      currency: 'USD',
-    })
+  const applyBriefToBuilder = (result: AIProjectAnalysisResponse) => {
     setAnalysis(result)
     setTitle(result.projectTitle)
     setOverview(result.projectOverview)
@@ -315,6 +325,57 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     setEditableTracks(tracks)
     setSelectedTrackIds(tracks.map((t) => t.trackId))
     setClarificationAnswers({})
+  }
+
+  const handleSendMessage = async (overrideText?: string, e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    const text = (overrideText ?? description).trim()
+    if (!text || chatMutation.isPending) return
+
+    setPublishedSuccess(false)
+    setMode('ai')
+    setShowTapTemplates(false)
+    setDescription('')
+
+    const userMsg: AIChatMessage = {
+      id: `usr-${Date.now()}`,
+      role: 'user',
+      content: text,
+      createdAt: new Date().toISOString(),
+    }
+    const historyForApi = chatMessages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }))
+    setChatMessages((prev) => [...prev, userMsg])
+    window.requestAnimationFrame(() => {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
+
+    const res = await chatMutation.mutateAsync({
+      message: text,
+      history: historyForApi,
+      country,
+      currency,
+      currentAnalysisId: analysis?.analysisId,
+    })
+
+    const assistantMsg: AIChatMessage = {
+      id: `ast-${Date.now()}`,
+      role: 'assistant',
+      content: res.reply,
+      intent: res.intent,
+      suggestedReplies: res.suggestedReplies,
+      hasBriefUpdate: Boolean(res.brief),
+      createdAt: new Date().toISOString(),
+    }
+    setChatMessages((prev) => [...prev, assistantMsg])
+    if (res.brief) {
+      applyBriefToBuilder(res.brief)
+    }
+    window.requestAnimationFrame(() => {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
   }
 
   const handleClarify = async () => {
@@ -419,7 +480,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     location: `${user?.city || 'Accra'}, ${country}`,
     status: 'open',
     applicantCount: 0,
-    createdAt: new Date().toISOString(),
+    createdAt: previewTimestamp,
     aiGenerated: mode === 'ai' && Boolean(analysis),
   }
 
@@ -686,10 +747,10 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
               )}
             </div>
 
-            {/* Starter Examples */}
+            {/* Broad Cross-Industry Thinking Starters */}
             <div>
               <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
-                Try a Sample Business Need
+                Ways to Frame Your Goal
               </p>
               <div className="rounded-[24px] border border-forest-900/8 bg-white p-3.5">
                 <div className="mb-2.5 flex items-center gap-2.5">
@@ -697,27 +758,28 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                     <Briefcase className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-forest-950">Sample Prompts</p>
+                    <p className="text-xs font-semibold text-forest-950">Thinking Starters</p>
                     <p className="text-[10px] text-forest-700/60">
-                      Tap one to fill the prompt box, then press ↑
+                      Broad patterns for any industry. Tap one to adapt it to yours.
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  {EXAMPLE_STORIES.map((story) => (
+                  {THINKING_PROMPTS.map((story) => (
                     <button
                       key={story.label}
                       type="button"
                       onClick={() => {
                         setMode('ai')
                         setDescription(story.text)
+                        window.requestAnimationFrame(() => chatInputRef.current?.focus())
                       }}
                       className="w-full cursor-pointer rounded-2xl border border-forest-900/8 bg-sand/45 p-2.5 text-left transition hover:bg-sand"
                     >
                       <p className="text-[11px] font-semibold text-forest-950">{story.label}</p>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] text-forest-700/75">
-                        {story.text}
+                      <p className="mt-0.5 text-[10.5px] font-medium text-forest-700/75">
+                        {story.hint}
                       </p>
                     </button>
                   ))}
@@ -1137,26 +1199,99 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 {/* MODE: AI CHAT WORKSPACE */}
                 {mode === 'ai' && (
                   <div className="space-y-4">
-                    {/* User's Pitch Bubble (when submitted) */}
-                    {submittedPitch && (
-                      <div className="rounded-2xl border border-forest-900/10 bg-sand/55 px-4 py-3 text-sm leading-relaxed text-forest-950">
-                        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-forest-700/65">
-                          Your Business Pitch
-                        </span>
-                        {submittedPitch}
-                      </div>
-                    )}
+                    {/* Interactive Conversation Thread */}
+                    <div className="max-h-[380px] space-y-3 overflow-y-auto pr-1">
+                      {chatMessages.length === 0 ? (
+                        <div className="rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-4">
+                          <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
+                            Business &amp; Tech Specialist
+                          </span>
+                          <p className="text-sm leading-relaxed text-forest-950">
+                            Say hi, ask how Proof2Pay works, or describe any problem you want your business to solve. I will talk it through with you and turn it into clear, separate specialist jobs whenever you are ready.
+                          </p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {WELCOME_CHIPS.map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => handleSendMessage(chip)}
+                                className="cursor-pointer rounded-full border border-forest-900/15 bg-white px-3 py-1.5 text-xs font-medium text-forest-900 transition hover:border-forest-900/35 hover:bg-sand"
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        chatMessages.map((msg, idx) => {
+                          const isLatestAssistant =
+                            msg.role === 'assistant' && idx === chatMessages.length - 1
+                          return (
+                            <div
+                              key={msg.id}
+                              className={cn(
+                                'flex flex-col gap-2',
+                                msg.role === 'user' ? 'items-end' : 'items-start'
+                              )}
+                            >
+                              <div
+                                className={cn(
+                                  'max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed',
+                                  msg.role === 'user'
+                                    ? 'bg-forest-900 text-white'
+                                    : 'border border-forest-900/10 bg-[#f6f5f1] text-forest-950'
+                                )}
+                              >
+                                {msg.role === 'assistant' && (
+                                  <div className="mb-1 flex items-center gap-2">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
+                                      Business &amp; Tech Specialist
+                                    </span>
+                                    {msg.hasBriefUpdate && (
+                                      <span className="rounded-full bg-lime px-2 py-0.5 text-[9.5px] font-bold text-forest-950">
+                                        Brief Updated
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                                {msg.content}
+                              </div>
 
-                    {/* Loading state */}
-                    {analyzeMutation.isPending && (
-                      <div className="flex items-center gap-3 rounded-2xl border border-forest-900/10 bg-sand/40 p-4 text-sm text-forest-900">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Analyzing your business problem and structuring specialist jobs...</span>
-                      </div>
-                    )}
+                              {isLatestAssistant &&
+                                !chatMutation.isPending &&
+                                msg.suggestedReplies &&
+                                msg.suggestedReplies.length > 0 && (
+                                  <div className="flex flex-wrap gap-2">
+                                    {msg.suggestedReplies.map((reply) => (
+                                      <button
+                                        key={reply}
+                                        type="button"
+                                        onClick={() => handleSendMessage(reply)}
+                                        className="cursor-pointer rounded-full border border-forest-900/15 bg-white px-3 py-1 text-[11.5px] font-medium text-forest-900 transition hover:border-forest-900/35 hover:bg-sand"
+                                      >
+                                        {reply}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                            </div>
+                          )
+                        })
+                      )}
+
+                      {chatMutation.isPending && (
+                        <div className="flex items-start">
+                          <div className="flex items-center gap-2.5 rounded-2xl border border-forest-900/10 bg-[#f6f5f1] px-4 py-3 text-xs font-medium text-forest-800">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Thinking...</span>
+                          </div>
+                        </div>
+                      )}
+                      <div ref={chatEndRef} />
+                    </div>
 
                     {/* AI Specialist Structured Reply */}
-                    {analysis && !analyzeMutation.isPending && (
+                    {analysis && !chatMutation.isPending && (
                       <div className="space-y-4 rounded-2xl border border-forest-900/10 bg-[#faf9f6] p-4 sm:p-5">
                         <ol className="space-y-2.5 text-sm leading-relaxed text-forest-900">
                           <li>
@@ -1519,14 +1654,19 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
 
               {/* Rounded Bottom Prompt Bar */}
               <form
-                onSubmit={handleAnalyze}
+                onSubmit={(e) => handleSendMessage(undefined, e)}
                 className="flex items-center gap-2 rounded-full border border-forest-900/10 bg-[#f3f2ee] p-1.5 pl-4"
               >
                 <input
+                  ref={chatInputRef}
                   type="text"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe what your business needs (e.g. I need a website and logo for my bakery)..."
+                  placeholder={
+                    analysis
+                      ? 'Ask a follow-up or refine your brief (e.g. add flyers, adjust budget)...'
+                      : 'Say hi, ask a question, or describe what you want to build or fix...'
+                  }
                   className="min-w-0 flex-1 bg-transparent text-sm text-forest-950 placeholder:text-forest-700/55 focus:outline-none"
                 />
                 <button
@@ -1543,16 +1683,12 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 </button>
                 <button
                   type="submit"
-                  title={
-                    description.trim().length < 10
-                      ? 'Type at least 10 characters to generate brief'
-                      : 'Generate job brief'
-                  }
-                  disabled={analyzeMutation.isPending || description.trim().length < 10}
-                  aria-label="Generate job brief"
+                  title={description.trim() ? 'Send message' : 'Type a message to chat'}
+                  disabled={chatMutation.isPending || !description.trim()}
+                  aria-label="Send message"
                   className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-forest-900 text-lime transition hover:bg-forest-800 disabled:cursor-not-allowed disabled:bg-white disabled:text-forest-700/40"
                 >
-                  {analyzeMutation.isPending ? (
+                  {chatMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <ArrowUp className="h-4 w-4" />

@@ -1,6 +1,7 @@
 ﻿import { apiClient } from '@/lib/apiClient'
 import { env } from '@/lib/env'
 import type {
+  AIChatResponse,
   AIProjectAnalysisResponse,
   BusinessAnalysisRequest,
   ClarificationSubmission,
@@ -247,7 +248,166 @@ function buildLocalFallbackAnalysis(payload: BusinessAnalysisRequest): AIProject
   }
 }
 
+function buildLocalChatFallback(payload: {
+  message: string
+  history: Array<{ role: 'user' | 'assistant'; content: string }>
+  country: string
+  currency?: string
+  currentAnalysisId?: string
+}): AIChatResponse {
+  const msg = payload.message.trim()
+  const low = msg.toLowerCase().replace(/\s+/g, ' ').trim()
+  const isGreeting = /^(hi+|hello+|hey+|yo+|hola|good\s*(morning|afternoon|evening|day)|how\s*are\s*you|what'?s\s*up|sup|greetings?)[!?. ,]*$/.test(low)
+  const isAck = /^(ok(ay)?|cool|nice|great|thanks|thank\s*you|got\s*it|alright|sure|yes|yep|yeah|no|nope|hmm+)[!?. ,]*$/.test(low)
+
+  if (isGreeting) {
+    return {
+      reply:
+        "Hi! I am Proof2Pay's Business and Tech Specialist. You do not need any tech terms here. Tell me what you run, what you want to launch, or what problem you are trying to solve, and I will help shape it into clear specialist jobs you can post.",
+      intent: 'greeting',
+      suggestedReplies: [
+        'I want to grow an offline business',
+        'I am launching something new',
+        "I'm not sure what I need yet, ask me questions",
+      ],
+      brief: null,
+    }
+  }
+
+  if (/how does|how do i|how it works|escrow|paystack|platform fee|proof of work|split job|is it safe/.test(low)) {
+    return {
+      reply:
+        'Here is how Proof2Pay works: describe your business goal in plain words, and I will recommend the right services and split multi-skill work into separate specialist jobs (for example, branding separate from web development). You control every title and budget, fund milestones with Paystack escrow, and release payment only when you approve the work.',
+      intent: 'platform_help',
+      suggestedReplies: [
+        'Help me structure a job now',
+        "I'm not sure which specialists I need",
+        'I want to modernize my business',
+      ],
+      brief: null,
+    }
+  }
+
+  if (/joke|weather|football|soccer|movie|music|song|bored|who are you/.test(low) && !/business|website|logo|brand|app|marketing|sales|shop|store/.test(low)) {
+    return {
+      reply:
+        'I wish I could chat all day about that, though my main strength is helping you plan and launch real business work. Tell me what you are building, fixing, or trying to grow, and I will break it down into clear, ready-to-post jobs.',
+      intent: 'off_topic',
+      suggestedReplies: [
+        "Let's plan a project for my business",
+        'I have an idea I want to launch',
+        'Ask me questions to figure out what I need',
+      ],
+      brief: null,
+    }
+  }
+
+  if (isAck) {
+    return {
+      reply: payload.currentAnalysisId
+        ? 'Great! Review or edit the job cards on the left, tick the services you want below, or tell me anything you want to add or change.'
+        : 'Sounds good! Share a quick sentence about your business or idea whenever you are ready and we will map it out together.',
+      intent: 'off_topic',
+      suggestedReplies: payload.currentAnalysisId
+        ? ['Also add marketing and customer growth', 'Keep the budget lean', 'How does Paystack escrow work?']
+        : ['I want to grow an offline business', 'I am launching something new', 'Ask me questions to figure out what I need'],
+      brief: null,
+    }
+  }
+
+  if (/not sure|don't know|dont know|unsure|guide me|ask me|where do i start|what can you do|ideas/.test(low) && low.length < 70) {
+    return {
+      reply:
+        'No problem at all, let us figure it out in two quick steps:\n1. What do you currently sell, offer, or plan to launch?\n2. What matters most right now: getting more customers, looking more professional, selling online, or organizing daily operations?',
+      intent: 'discovery',
+      suggestedReplies: [
+        'We need more customers and visibility',
+        'We need a professional brand and online presence',
+        'We want to organize orders, stock, or records',
+      ],
+      brief: null,
+    }
+  }
+
+  const hasBusinessSignal =
+    /business|company|shop|store|brand|logo|flyer|website|web|app|software|inventory|stock|tracker|marketing|social|instagram|tiktok|ads|customer|sales|booking|order|delivery|logistics|video|photo|rebrand|design|bookkeeping|launch|grow|modernize|automate|offline|online|build|create|hire|sell|service|product|startup|venture|signage|packaging|system/.test(low)
+
+  if (hasBusinessSignal || msg.length >= 20) {
+    const prior = payload.history
+      .filter((m) => m.role === 'user')
+      .map((m) => m.content)
+      .slice(-2)
+    const combined = [...prior, msg].join(' ')
+    const brief = buildLocalFallbackAnalysis({
+      description: combined,
+      country: payload.country,
+      currency: payload.currency,
+    })
+    const isRefine = Boolean(payload.currentAnalysisId)
+    return {
+      reply: isRefine
+        ? 'Updated your plan! Review the revised brief below and adjust any title, service, or budget before publishing.'
+        : `Got it! For your ${brief.businessType.toLowerCase()} goal, I structured a draft brief so you can review the scope, tick the services you want, or ask me to add or adjust anything here.`,
+      intent: isRefine ? 'refinement' : 'project_brief',
+      suggestedReplies: [
+        'Also add branding and promotional flyers',
+        'Keep this lean for a smaller budget',
+        'How does Paystack escrow work?',
+      ],
+      brief,
+    }
+  }
+
+  return {
+    reply:
+      'I am here to help turn business ideas or problems into clear, postable jobs. Share a quick sentence about what you run, what you want to launch, or what is slowing down your growth.',
+    intent: 'discovery',
+    suggestedReplies: [
+      'I want to grow an offline business',
+      'I am launching something new',
+      'Ask me questions to figure out what I need',
+    ],
+    brief: null,
+  }
+}
+
 export const aiService = {
+  async sendChatMessage(payload: {
+    message: string
+    history: Array<{ role: 'user' | 'assistant'; content: string }>
+    country: string
+    currency?: string
+    currentAnalysisId?: string
+  }): Promise<AIChatResponse> {
+    if (env.useMockData) {
+      await delay(350)
+      return buildLocalChatFallback(payload)
+    }
+
+    try {
+      const { data } = await apiClient.post<{
+        reply: string
+        intent: AIChatResponse['intent']
+        suggested_replies?: string[]
+        brief?: BackendGeneratedProject | null
+      }>('/ai/chat', {
+        message: payload.message,
+        history: payload.history.slice(-16),
+        country: payload.country,
+        currency: payload.currency,
+        current_analysis_id: payload.currentAnalysisId,
+      })
+      return {
+        reply: data.reply,
+        intent: data.intent,
+        suggestedReplies: data.suggested_replies || [],
+        brief: data.brief ? mapBackendAnalysis(data.brief) : null,
+      }
+    } catch {
+      return buildLocalChatFallback(payload)
+    }
+  },
+
   async analyzeBusinessRequest(
     payload: BusinessAnalysisRequest
   ): Promise<AIProjectAnalysisResponse> {

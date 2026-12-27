@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.ai import AIRequest, AIResponse
 from app.schemas.ai import (
+    AIChatRequestIn,
+    AIChatResponseOut,
     BusinessRequestIn,
     GeneratedProjectOut,
     ProjectTrackOut,
@@ -18,6 +20,424 @@ from app.services.pricing_service import PricingIntelligenceService
 
 class AIClientService:
     """Integrates with LLM APIs (Gemini/OpenAI), custom AI microservice, or smart domain analyzer."""
+
+    @staticmethod
+    def _extract_budget_hint(text: str) -> float | None:
+        m = re.search(
+            r"(?:(?:\$|usd|ghs|ngn|kes|zar|budget(?:\s+of|\s+is|:)?)\s*)(\d[\d,]*(?:\.\d{1,2})?)",
+            text,
+            re.IGNORECASE,
+        )
+        if not m:
+            return None
+        try:
+            val = float(m.group(1).replace(",", ""))
+            return val if val >= 20 else None
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _is_greeting_text(low: str) -> bool:
+        return bool(
+            re.fullmatch(
+                r"(hi+|hello+|hey+|yo+|hola|good\s*(morning|afternoon|evening|day)|how\s*are\s*you|what'?s\s*up|sup|greetings?)[!?. ,]*",
+                low,
+            )
+        )
+
+    @staticmethod
+    def _is_ack_text(low: str) -> bool:
+        return bool(
+            re.fullmatch(
+                r"(ok(ay)?|cool|nice|great|thanks|thank\s*you|got\s*it|alright|sure|yes|yep|yeah|no|nope|hmm+)[!?. ,]*",
+                low,
+            )
+        )
+
+    @staticmethod
+    def _chat_llm_prompt(payload: AIChatRequestIn) -> str:
+        history_lines = "\n".join(
+            f"{m.role.upper()}: {m.content}" for m in payload.history[-12:]
+        )
+        return (
+            "You are Proof2Pay's friendly, sharp Business and Tech Specialist assistant for African founders and SMEs.\n"
+            f"Market Country: {payload.country}\n"
+            f"Currency: {payload.currency or 'USD'}\n"
+            f"Has Active Brief: {bool(payload.current_analysis_id)}\n\n"
+            "Conversation rules:\n"
+            "- Speak warmly and clearly in plain everyday English (no tech jargon required).\n"
+            "- Never use em-dashes in your replies.\n"
+            "- If the user says hi, asks how Proof2Pay works, or is unsure where to start, respond conversationally without forcing a brief yet.\n"
+            "- If the user goes off-topic (jokes, weather, random chat), respond briefly and politely, then guide them back to their business goals.\n"
+            "- Prioritize helping the user turn business goals or problems into clear, scoped specialist jobs.\n"
+            "- Set should_generate_brief=true whenever the user describes a real business/project need OR asks to add/change/remove services, budget, or scope on an existing brief.\n"
+            "- When should_generate_brief=true, write a complete brief_prompt combining relevant prior business details with the user's new message.\n\n"
+            f"History:\n{history_lines or '(none)'}\n\n"
+            f"Latest USER message: {payload.message}\n\n"
+            "Return ONLY valid JSON with these exact keys:\n"
+            "{\n"
+            '  "intent": "greeting" | "discovery" | "platform_help" | "off_topic" | "project_brief" | "refinement",\n'
+            '  "reply": string,\n'
+            '  "should_generate_brief": boolean,\n'
+            '  "brief_prompt": string,\n'
+            '  "suggested_replies": [string, string, string]\n'
+            "}"
+        )
+
+    @staticmethod
+    async def _call_gemini_json(prompt: str, api_key: str, model: str) -> dict:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.post(url, json=body)
+            resp.raise_for_status()
+            text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(text)
+
+    @staticmethod
+    async def _call_openai_json(prompt: str, api_key: str, model: str) -> dict:
+        body = {
+            "model": model,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": "Output strict JSON only."},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json=body,
+            )
+            resp.raise_for_status()
+            text = resp.json()["choices"][0]["message"]["content"]
+            return json.loads(text)
+
+    @staticmethod
+    async def chat_with_consultant(
+        payload: AIChatRequestIn,
+        db: Session,
+        user_id: str | None = None,
+    ) -> AIChatResponseOut:
+        settings = get_settings()
+        msg = payload.message.strip()
+        budget_hint = AIClientService._extract_budget_hint(msg)
+
+        # 1. Live LLM turn if configured
+        llm_data: dict | None = None
+        if settings.gemini_api_key:
+            try:
+                llm_data = await AIClientService._call_gemini_json(
+                    AIClientService._chat_llm_prompt(payload),
+                    settings.gemini_api_key,
+                    settings.gemini_model,
+                )
+            except Exception:
+                llm_data = None
+        elif settings.openai_api_key:
+            try:
+                llm_data = await AIClientService._call_openai_json(
+                    AIClientService._chat_llm_prompt(payload),
+                    settings.openai_api_key,
+                    settings.openai_model,
+                )
+            except Exception:
+                llm_data = None
+
+        if isinstance(llm_data, dict) and llm_data.get("reply"):
+            intent = llm_data.get("intent", "discovery")
+            if intent not in {
+                "greeting",
+                "discovery",
+                "platform_help",
+                "off_topic",
+                "project_brief",
+                "refinement",
+            }:
+                intent = "discovery"
+            brief: GeneratedProjectOut | None = None
+            if llm_data.get("should_generate_brief"):
+                brief_prompt = (llm_data.get("brief_prompt") or msg).strip()
+                if len(brief_prompt) < 8:
+                    brief_prompt = f"Business project request: {brief_prompt}"
+                brief = await AIClientService.analyze_and_generate_project(
+                    payload=BusinessRequestIn(
+                        description=brief_prompt,
+                        country=payload.country,
+                        currency=payload.currency,
+                        user_budget=budget_hint,
+                    ),
+                    db=db,
+                    user_id=user_id,
+                )
+            suggestions = [
+                str(s).strip()
+                for s in (llm_data.get("suggested_replies") or [])
+                if str(s).strip()
+            ][:3]
+            return AIChatResponseOut(
+                reply=str(llm_data["reply"]).replace("—", ", "),
+                intent=intent,
+                suggested_replies=suggestions,
+                brief=brief,
+            )
+
+        # 2. Smart deterministic conversational consultant (works with zero external keys)
+        low = re.sub(r"\s+", " ", msg.lower()).strip()
+        prior_user_msgs = [
+            m.content.strip()
+            for m in payload.history
+            if m.role == "user" and m.content.strip()
+        ]
+        substantive_prior = [
+            t
+            for t in prior_user_msgs
+            if not AIClientService._is_greeting_text(t.lower())
+            and not AIClientService._is_ack_text(t.lower())
+        ]
+
+        platform_keywords = [
+            "how does", "how do i", "how it works", "escrow", "paystack",
+            "how to pay", "payment safe", "is it safe", "platform fee",
+            "how much fee", "what fee", "proof of work", "why split",
+            "split job", "how do you split", "is it free", "trust",
+        ]
+        business_keywords = [
+            "business", "company", "shop", "store", "brand", "logo", "flyer",
+            "poster", "website", "web", "app", "software", "inventory", "stock",
+            "tracker", "dashboard", "marketing", "social", "instagram", "tiktok",
+            "facebook", "ads", "customer", "sales", "booking", "order", "delivery",
+            "logistics", "salon", "clinic", "pharmacy", "school", "farm", "hotel",
+            "property", "food", "restaurant", "bakery", "fashion", "clothing",
+            "video", "photo", "shoot", "rebrand", "design", "bookkeeping",
+            "accounting", "payroll", "launch", "grow", "modernize", "automate",
+            "offline", "online", "build", "create", "hire", "need a ", "want a ",
+            "need help with", "sell", "service", "product", "startup", "venture",
+            "signage", "packaging", "system", "portal",
+        ]
+        refinement_keywords = [
+            "add ", "also ", "include", "remove", "skip", "change", "update",
+            "budget", "cheaper", "smaller", "lower", "higher", "faster",
+            "week", "timeline", "adjust", "more ", "less ", "without",
+        ]
+        discovery_keywords = [
+            "not sure", "don't know", "dont know", "unsure", "guide me",
+            "ask me", "where do i start", "what can you do", "help me think",
+            "give me ideas", "no idea", "what do i need", "confus",
+        ]
+        off_topic_keywords = [
+            "joke", "weather", "football", "soccer", "movie", "music",
+            "song", "recipe", "news", "president", "game", "bored",
+            "who are you", "what is your name", "how old",
+        ]
+
+        # Greeting
+        if AIClientService._is_greeting_text(low):
+            return AIChatResponseOut(
+                reply=(
+                    "Hi! I am Proof2Pay's Business and Tech Specialist. "
+                    "You do not need any tech terms here. Tell me what you run, what you want to launch, "
+                    "or what problem you are trying to solve, and I will help you shape it into clear specialist jobs you can post."
+                ),
+                intent="greeting",
+                suggested_replies=[
+                    "I want to grow an offline business",
+                    "I am launching something new",
+                    "I'm not sure what I need yet, ask me questions",
+                ],
+                brief=None,
+            )
+
+        # Platform help
+        if any(k in low for k in platform_keywords) and not (
+            any(k in low for k in ["i run ", "i own ", "we run ", "we sell ", "my business", "need a website", "need a logo"])
+        ):
+            return AIChatResponseOut(
+                reply=(
+                    "Here is how Proof2Pay works: tell me your business goal in plain words, and I will recommend the right services "
+                    "and split multi-skill work into separate specialist jobs (for example, a designer for branding and a developer for web work). "
+                    "You control every title and budget, fund milestones safely with Paystack escrow, and release payment only after approving the delivered work."
+                ),
+                intent="platform_help",
+                suggested_replies=[
+                    "Help me structure a job now",
+                    "I'm not sure which specialists I need",
+                    "I want to modernize my business",
+                ],
+                brief=None,
+            )
+
+        # Off-topic check (before broad length fallback)
+        has_business_signal = any(k in low for k in business_keywords)
+        if any(k in low for k in off_topic_keywords) and not has_business_signal:
+            return AIChatResponseOut(
+                reply=(
+                    "I wish I could chat all day about that, though my main strength is helping you plan and launch real business work. "
+                    "Tell me what you are building, fixing, or trying to grow, and I will break it down into clear, ready-to-post jobs."
+                ),
+                intent="off_topic",
+                suggested_replies=[
+                    "Let's plan a project for my business",
+                    "I have an idea I want to launch",
+                    "Ask me questions to figure out what I need",
+                ],
+                brief=None,
+            )
+
+        # Short acknowledgement without business content
+        if AIClientService._is_ack_text(low) and not has_business_signal:
+            if payload.current_analysis_id:
+                reply = (
+                    "Great! Whenever you are ready, you can review and edit the job cards on the left, "
+                    "tick the services you want below, or tell me anything you want to add or adjust."
+                )
+                suggestions = [
+                    "Also add marketing and customer growth",
+                    "Keep the budget lean",
+                    "Explain how milestone escrow works",
+                ]
+            else:
+                reply = (
+                    "Sounds good! When you are ready, share a quick sentence about your business or idea "
+                    "and we will figure out the right steps together."
+                )
+                suggestions = [
+                    "I want to grow an offline business",
+                    "I am launching something new",
+                    "Ask me questions to figure out what I need",
+                ]
+            return AIChatResponseOut(
+                reply=reply,
+                intent="off_topic",
+                suggested_replies=suggestions,
+                brief=None,
+            )
+
+        # Discovery / unsure
+        if any(k in low for k in discovery_keywords) and not (
+            any(k in low for k in ["website", "logo", "inventory", "logistics", "bakery", "salon", "clinic", "marketing", "brand"])
+        ):
+            return AIChatResponseOut(
+                reply=(
+                    "No problem at all, we can figure it out in two quick steps:\n"
+                    "1. What do you currently sell, offer, or plan to launch?\n"
+                    "2. What matters most right now: getting more customers, looking more professional, selling online, or organizing daily operations?"
+                ),
+                intent="discovery",
+                suggested_replies=[
+                    "We need more customers and visibility",
+                    "We need a professional brand and online presence",
+                    "We want to organize orders, stock, or records",
+                ],
+                brief=None,
+            )
+
+        # Refinement of an active brief
+        has_active_brief = bool(payload.current_analysis_id)
+        is_refinement = (has_active_brief or len(substantive_prior) >= 1) and (
+            any(k in low for k in refinement_keywords) or (has_active_brief and has_business_signal)
+        )
+
+        if is_refinement:
+            base_text = ""
+            if payload.current_analysis_id:
+                existing = db.get(AIRequest, payload.current_analysis_id)
+                if existing and existing.raw_input:
+                    base_text = existing.raw_input
+            if not base_text and substantive_prior:
+                base_text = " ".join(substantive_prior[-3:])
+            combined = f"{base_text}\nFollow-up update: {msg}".strip()
+            if len(combined) < 8:
+                combined = f"Business project update: {combined}"
+
+            brief = await AIClientService.analyze_and_generate_project(
+                payload=BusinessRequestIn(
+                    description=combined,
+                    country=payload.country,
+                    currency=payload.currency,
+                    user_budget=budget_hint,
+                ),
+                db=db,
+                user_id=user_id,
+            )
+            track_count = len(brief.project_tracks)
+            track_names = ", ".join(t.category for t in brief.project_tracks)
+            budget_note = (
+                f" I also factored in your budget hint of about {brief.budget_estimate.currency} {int(budget_hint)}."
+                if budget_hint
+                else ""
+            )
+            return AIChatResponseOut(
+                reply=(
+                    f"Updated your plan! I now have {track_count} specialist job card(s) ready in the left panel"
+                    f"{f' ({track_names})' if track_names else ''}.{budget_note} "
+                    "You can tweak any title or price directly on the cards, tick or untick services below, or keep chatting to refine further."
+                ),
+                intent="refinement",
+                suggested_replies=[
+                    "Also add branding and promotional flyers",
+                    "Keep this focused for a smaller budget",
+                    "How does milestone escrow work?",
+                ],
+                brief=brief,
+            )
+
+        # Business / project pitch
+        if has_business_signal or len(msg) >= 20:
+            context_parts = [p for p in substantive_prior[-2:] if p != msg]
+            combined = " ".join(context_parts + [msg]).strip()
+            if len(combined) < 8:
+                combined = f"Business project request: {combined}"
+
+            brief = await AIClientService.analyze_and_generate_project(
+                payload=BusinessRequestIn(
+                    description=combined,
+                    country=payload.country,
+                    currency=payload.currency,
+                    user_budget=budget_hint,
+                ),
+                db=db,
+                user_id=user_id,
+            )
+            track_count = len(brief.project_tracks)
+            track_names = ", ".join(t.category for t in brief.project_tracks)
+            split_line = (
+                f"Because this spans multiple skills, I split it into {track_count} separate specialist jobs ({track_names}) in the left panel so each person focuses on their own craft."
+                if track_count > 1
+                else f"I structured this as a focused {track_names or brief.business_type} job brief in the left panel."
+            )
+            return AIChatResponseOut(
+                reply=(
+                    f"Got it! For your {brief.business_type.lower()} goal, the main focus is: {brief.business_objective}\n\n"
+                    f"{split_line} Tick the services you want below, adjust any title or budget, or tell me here if you want to add or change anything."
+                ),
+                intent="project_brief",
+                suggested_replies=[
+                    "Also add branding and promotional flyers",
+                    "Keep this lean for a smaller budget",
+                    "Explain how milestone escrow works",
+                ],
+                brief=brief,
+            )
+
+        # Short unclear message: steer politely back to business
+        return AIChatResponseOut(
+            reply=(
+                "I am here to help you turn business ideas or problems into clear, postable jobs. "
+                "Could you share a bit more about what you run, what you want to launch, or what is slowing down your growth?"
+            ),
+            intent="discovery",
+            suggested_replies=[
+                "I want to grow an offline business",
+                "I am launching something new",
+                "Ask me questions to figure out what I need",
+            ],
+            brief=None,
+        )
 
     @staticmethod
     async def analyze_and_generate_project(

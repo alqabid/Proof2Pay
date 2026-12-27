@@ -116,6 +116,23 @@ export interface ClarificationSubmission {
   answers: Record<string, string>
 }
 
+export interface AIChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  intent?: 'greeting' | 'discovery' | 'platform_help' | 'off_topic' | 'project_brief' | 'refinement'
+  suggestedReplies?: string[]
+  hasBriefUpdate?: boolean
+  createdAt: string
+}
+
+export interface AIChatResponse {
+  reply: string
+  intent: 'greeting' | 'discovery' | 'platform_help' | 'off_topic' | 'project_brief' | 'refinement'
+  suggestedReplies: string[]
+  brief?: AIProjectAnalysisResponse | null
+}
+
 // --- Projects & Opportunity Marketplace (Module F & H) ---
 
 export type ProjectStatus =

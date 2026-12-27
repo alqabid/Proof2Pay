@@ -101,6 +101,12 @@ export function useAnalyzeBusinessRequest() {
   })
 }
 
+export function useAIChatMessage() {
+  return useMutation({
+    mutationFn: aiService.sendChatMessage,
+  })
+}
+
 export function useSubmitClarifications() {
   return useMutation({
     mutationFn: aiService.submitClarifications,

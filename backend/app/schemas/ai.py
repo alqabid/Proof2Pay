@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 
 class BusinessRequestIn(BaseModel):
-    description: str = Field(min_length=15, max_length=4000)
+    description: str = Field(min_length=8, max_length=4000)
     country: str = "Ghana"
     currency: str | None = None
     user_budget: float | None = Field(default=None, ge=0)
@@ -77,3 +77,30 @@ class ClarificationIn(BaseModel):
 class MatchContributorsRequest(BaseModel):
     project_id: str
     limit: int = Field(default=10, ge=1, le=50)
+
+
+class AIChatMessageIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AIChatRequestIn(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[AIChatMessageIn] = Field(default_factory=list, max_length=24)
+    country: str = "Ghana"
+    currency: str | None = None
+    current_analysis_id: str | None = None
+
+
+class AIChatResponseOut(BaseModel):
+    reply: str
+    intent: Literal[
+        "greeting",
+        "discovery",
+        "platform_help",
+        "off_topic",
+        "project_brief",
+        "refinement",
+    ]
+    suggested_replies: list[str] = []
+    brief: GeneratedProjectOut | None = None
