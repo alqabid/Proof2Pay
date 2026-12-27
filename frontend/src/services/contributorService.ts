@@ -198,6 +198,7 @@ function mapBackendContributor(raw: any): ContributorProfile {
     resumeFilename: raw.resume_filename || undefined,
     resumeText: raw.resume_text || undefined,
     resumeUpdatedAt: raw.resume_updated_at || undefined,
+    hasResume: Boolean(raw.has_resume ?? raw.resume_text),
     matchScore: raw.match_score ?? undefined,
   }
 }

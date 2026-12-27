@@ -116,5 +116,6 @@ class ContributorProfileOut(BaseModel):
     resume_filename: str | None = None
     resume_text: str | None = None
     resume_updated_at: datetime | None = None
+    has_resume: bool = False
     match_score: float | None = None
     match_reason: str | None = None

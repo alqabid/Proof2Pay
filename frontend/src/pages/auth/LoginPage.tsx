@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
+import { env } from '@/lib/env'
 import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
 
 const loginSchema = z.object({
@@ -217,19 +218,21 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <div className="border-t border-forest-900/10 pt-4">
-          <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.16em] text-forest-700/55">
-            Instant Demo Preview
-          </p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Button type="button" variant="outline" size="sm" onClick={() => handleDemo('client')}>
-              Mr. Mensah (Client)
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => handleDemo('contributor')}>
-              Kojo (Builder)
-            </Button>
+        {env.useMockData && (
+          <div className="border-t border-forest-900/10 pt-4">
+            <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.16em] text-forest-700/55">
+              Instant Demo Preview
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button type="button" variant="outline" size="sm" onClick={() => handleDemo('client')}>
+                Mr. Mensah (Client)
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => handleDemo('contributor')}>
+                Kojo (Builder)
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         <p className="text-center text-sm text-forest-700/80">
           New to Proof2Pay?{' '}

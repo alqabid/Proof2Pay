@@ -61,7 +61,7 @@ def test_full_proof2pay_lifecycle(client):
     assert len(parsed["portfolio_items"]) >= 1
 
     # Client can view Kojo's profile including resume & personal projects before assigning work
-    contribs_res = client.get("/api/v1/contributors")
+    contribs_res = client.get("/api/v1/contributors", headers=mensah_headers)
     assert contribs_res.status_code == 200
     kojo_profile = contribs_res.json()[0]
     assert kojo_profile["resume_filename"] == "kojo_resume.txt"

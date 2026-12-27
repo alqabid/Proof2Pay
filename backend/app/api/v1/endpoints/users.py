@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.permissions import get_current_user, require_roles
+from app.core.permissions import get_current_user, get_optional_current_user, require_roles
 from app.services.auth_providers import submit_kyc_check
 from app.models.skill import ContributorSkill, Skill
 from app.models.user import ClientProfile, ContributorProfile, User
@@ -31,7 +31,16 @@ from app.services.resume_service import ResumeService
 router = APIRouter(tags=["Users & Profiles"])
 
 
-def _serialize_contributor(profile: ContributorProfile, db: Session) -> ContributorProfileOut:
+def _serialize_contributor(
+    profile: ContributorProfile,
+    db: Session,
+    viewer_authenticated: bool = True,
+) -> ContributorProfileOut:
+    """Serialize a contributor profile.
+
+    Anonymous visitors never receive private CV text or the WhatsApp number; hiding these
+    only in the UI would still leak them to anyone calling the API directly.
+    """
     user = db.get(User, profile.user_id)
     skills = [
         r[0]
@@ -40,6 +49,10 @@ def _serialize_contributor(profile: ContributorProfile, db: Session) -> Contribu
         .filter(ContributorSkill.contributor_id == profile.id)
         .all()
     ]
+    social_links = dict(profile.social_links or {})
+    if not viewer_authenticated:
+        social_links.pop("whatsapp", None)
+    has_resume = bool(profile.resume_text)
     return ContributorProfileOut(
         id=profile.id,
         user_id=profile.user_id,
@@ -59,11 +72,12 @@ def _serialize_contributor(profile: ContributorProfile, db: Session) -> Contribu
         skills=skills,
         qualifications=profile.qualifications or [],
         interests=profile.interests or [],
-        social_links=profile.social_links or {},
+        social_links=social_links,
         portfolio_items=[PortfolioItemSchema(**item) for item in (profile.portfolio_items or [])],
-        resume_filename=profile.resume_filename,
-        resume_text=profile.resume_text,
+        resume_filename=profile.resume_filename if viewer_authenticated else None,
+        resume_text=profile.resume_text if viewer_authenticated else None,
         resume_updated_at=profile.resume_updated_at,
+        has_resume=has_resume,
     )
 
 
@@ -139,17 +153,24 @@ def update_me(
 
 
 @router.get("/contributors", response_model=list[ContributorProfileOut])
-def list_contributors(db: Session = Depends(get_db)):
+def list_contributors(
+    viewer: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
     profiles = db.query(ContributorProfile).all()
     results: list[ContributorProfileOut] = []
     for p in profiles:
         if db.get(User, p.user_id):
-            results.append(_serialize_contributor(p, db))
+            results.append(_serialize_contributor(p, db, viewer_authenticated=viewer is not None))
     return results
 
 
 @router.get("/contributors/{contributor_id}", response_model=ContributorProfileOut)
-def get_contributor(contributor_id: str, db: Session = Depends(get_db)):
+def get_contributor(
+    contributor_id: str,
+    viewer: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
     profile = db.get(ContributorProfile, contributor_id)
     if not profile:
         profile = (
@@ -159,14 +180,15 @@ def get_contributor(contributor_id: str, db: Session = Depends(get_db)):
         )
     if not profile:
         user = db.get(User, contributor_id)
-        if user and user.role_name == "contributor":
+        # Only lazily create an empty profile for the signed-in owner (no writes on anonymous GETs).
+        if user and user.role_name == "contributor" and viewer is not None and viewer.id == user.id:
             profile = ContributorProfile(user_id=user.id)
             db.add(profile)
             db.commit()
             db.refresh(profile)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contributor not found")
-    return _serialize_contributor(profile, db)
+    return _serialize_contributor(profile, db, viewer_authenticated=viewer is not None)
 
 
 @router.patch("/contributors/profile", response_model=ContributorProfileOut)

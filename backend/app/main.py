@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -12,6 +13,26 @@ from app.core.config import get_settings
 from app.core.database import Base, engine, ensure_schema_columns
 from app.middleware.rate_limit import RateLimitMiddleware
 import app.models  # noqa: F401  Ensure all SQLAlchemy models are registered
+
+
+logger = logging.getLogger("proof2pay.security")
+DEFAULT_SECRET_KEY = "dev-secret-key-replace-in-production"
+
+
+def _log_security_posture() -> None:
+    """Surface unsafe configuration in the deploy logs (non-fatal so a misconfig never causes an outage)."""
+    settings = get_settings()
+    if settings.app_env != "production":
+        logger.warning(
+            "APP_ENV is '%s', not 'production'. Production-only protections are DISABLED "
+            "(hidden reset tokens, verified Google tokens, HSTS, WhatsApp code lock-down).",
+            settings.app_env,
+        )
+    if settings.secret_key == DEFAULT_SECRET_KEY:
+        logger.critical(
+            "SECRET_KEY is the public default from the source code. Anyone can forge login tokens. "
+            "Set a long random SECRET_KEY in the environment immediately."
+        )
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -38,6 +59,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_schema_columns()
+    _log_security_posture()
     yield
 
 
@@ -47,7 +69,7 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version="0.1.0",
         description=(
-            "Backend API for Proof2Pay Africa — turning business needs into structured "
+            "Backend API for Proof2Pay Africa: turning business needs into structured "
             "opportunities and verifiable Proof of Work."
         ),
         lifespan=lifespan,

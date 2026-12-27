@@ -165,4 +165,108 @@ def test_plan_checkout_enforces_server_pricing_and_role(client):
     assert forbidden.status_code == 403
 
 
+def test_contributor_profile_redacts_private_fields_for_anonymous(client):
+    headers = _register_and_login(client, f"priv_{uuid4().hex[:8]}@example.com", role="contributor")
+    me = client.get("/api/v1/users/me", headers=headers).json()
+    patch_res = client.patch(
+        "/api/v1/contributors/profile",
+        headers=headers,
+        json={
+            "resume_text": "Private CV content",
+            "resume_filename": "private_cv.pdf",
+            "social_links": {
+                "whatsapp": "+233201112222",
+                "github": "https://github.com/example",
+            },
+        },
+    )
+    assert patch_res.status_code == 200, patch_res.text
+
+    anon = client.get(f"/api/v1/contributors/{me['id']}")
+    assert anon.status_code == 200, anon.text
+    anon_data = anon.json()
+    assert anon_data["has_resume"] is True
+    assert anon_data["resume_text"] is None
+    assert anon_data["resume_filename"] is None
+    assert "whatsapp" not in anon_data["social_links"]
+    assert anon_data["social_links"]["github"] == "https://github.com/example"
+
+    auth = client.get(f"/api/v1/contributors/{me['id']}", headers=headers)
+    assert auth.status_code == 200, auth.text
+    auth_data = auth.json()
+    assert auth_data["resume_text"] == "Private CV content"
+    assert auth_data["resume_filename"] == "private_cv.pdf"
+    assert auth_data["social_links"]["whatsapp"] == "+233201112222"
+
+
+def test_anonymous_storage_upload_restricted_to_public_folders(client):
+    blocked = client.post(
+        "/api/v1/storage/upload",
+        data={"folder": "documents"},
+        files={"file": ("doc.pdf", b"%PDF-1.4 test", "application/pdf")},
+    )
+    assert blocked.status_code == 401
+
+    allowed = client.post(
+        "/api/v1/storage/upload",
+        data={"folder": "cvs"},
+        files={"file": ("cv.pdf", b"%PDF-1.4 test", "application/pdf")},
+    )
+    assert allowed.status_code == 201, allowed.text
+
+
+def test_whatsapp_send_code_disabled_in_production(client, monkeypatch):
+    from app.core.config import get_settings
+
+    try:
+        monkeypatch.setenv("APP_ENV", "production")
+        get_settings.cache_clear()
+        res = client.post(
+            "/api/v1/auth/whatsapp/send-code",
+            json={"whatsapp_number": "+233240000001"},
+        )
+        assert res.status_code == 503
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+def test_reset_and_verify_tokens_reject_token_confusion(client):
+    email = f"tok_{uuid4().hex[:8]}@example.com"
+    headers = _register_and_login(client, email, role="client")
+    access_token = headers["Authorization"].split()[1]
+
+    forgot = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": email},
+    )
+    assert forgot.status_code == 200, forgot.text
+    reset_token = forgot.json().get("reset_token")
+    assert reset_token
+
+    me_with_reset = client.get(
+        "/api/v1/users/me",
+        headers={"Authorization": f"Bearer {reset_token}"},
+    )
+    assert me_with_reset.status_code == 401
+
+    reset_with_access = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": access_token, "new_password": "NewStrongPassword123!"},
+    )
+    assert reset_with_access.status_code == 400
+
+    verify_with_access = client.post(
+        "/api/v1/auth/verify-email",
+        json={"token": access_token},
+    )
+    assert verify_with_access.status_code == 400
+
+    valid_reset = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": reset_token, "new_password": "NewStrongPassword123!"},
+    )
+    assert valid_reset.status_code == 200, valid_reset.text
+
+
 

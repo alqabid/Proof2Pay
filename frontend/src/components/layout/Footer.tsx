@@ -20,9 +20,9 @@ const columns = [
   {
     title: 'Intelligence',
     links: [
-      { to: '/client/ai-assistant', label: 'AI project brief' },
-      { to: '/contributors/con-kojo', label: 'Talent matching' },
-      { to: '/contributors/con-abena', label: 'Graduate pathways' },
+      { to: '/post-project', label: 'AI project brief' },
+      { to: '/talent', label: 'Talent directory' },
+      { to: '/hiring', label: 'Hiring & vacancies' },
     ],
   },
   {

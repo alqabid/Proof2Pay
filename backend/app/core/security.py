@@ -56,6 +56,14 @@ def create_refresh_token(user_id: str, role: str) -> str:
     )
 
 
+def create_purpose_token(user_id: str, token_type: str, expires_minutes: int) -> str:
+    return create_token(
+        subject=user_id,
+        token_type=token_type,
+        expires_delta=timedelta(minutes=expires_minutes),
+    )
+
+
 def decode_token(token: str) -> dict[str, Any]:
     settings = get_settings()
     try:

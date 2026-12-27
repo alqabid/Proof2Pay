@@ -1,4 +1,4 @@
-import random
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
+    create_purpose_token,
     create_refresh_token,
     decode_token,
     hash_password,
@@ -59,8 +60,18 @@ def send_whatsapp_verification_code(
     payload: WhatsAppSendCodeRequest,
     db: Session = Depends(get_db),
 ):
+    settings = get_settings()
+    is_production = settings.app_env == "production"
+    if is_production:
+        # No WhatsApp delivery provider is wired up yet. Returning the code in the API
+        # response would let anyone "verify" a number they do not own, so fail honestly.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="WhatsApp verification is not available yet. You can continue without it and verify later.",
+        )
+
     phone = payload.whatsapp_number.strip()
-    code = f"{random.randint(100000, 999999)}"
+    code = f"{secrets.randbelow(900000) + 100000}"
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
 
     entry = db.query(WhatsAppOTP).filter(WhatsAppOTP.phone == phone).first()
@@ -192,13 +203,14 @@ def register(
     db.refresh(user)
 
     access_token = create_access_token(user.id, user.role_name)
+    verify_token = create_purpose_token(user.id, "email_verify", expires_minutes=60 * 24)
     background_tasks.add_task(
         send_transactional_email,
         to_email=user.email,
         subject="Verify your Proof2Pay Africa email",
         html_body=(
             f"<p>Welcome to Proof2Pay Africa, {user.full_name}!</p>"
-            f"<p><a href=\"https://proof2pay.vercel.app/verify-email?token={access_token}\">"
+            f"<p><a href=\"https://proof2pay.vercel.app/verify-email?token={verify_token}\">"
             "Click here to verify your email address</a></p>"
         ),
     )
@@ -332,7 +344,7 @@ def forgot_password(
 ):
     settings = get_settings()
     user = db.query(User).filter(User.email == payload.email).first()
-    reset_token = create_access_token(user.id, user.role_name) if user else None
+    reset_token = create_purpose_token(user.id, "password_reset", expires_minutes=30) if user else None
     email_dispatched = bool(user and reset_token and settings.resend_api_key)
     if user and reset_token:
         background_tasks.add_task(
@@ -357,6 +369,8 @@ def forgot_password(
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     try:
         claims = decode_token(payload.token)
+        if claims.get("type") != "password_reset":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset token")
         user_id = claims.get("sub")
     except ValueError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset token")
@@ -374,6 +388,8 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
 def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
     try:
         claims = decode_token(payload.token)
+        if claims.get("type") != "email_verify":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid verification token")
         user_id = claims.get("sub")
     except ValueError:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid verification token")
@@ -392,7 +408,7 @@ def resend_verification(payload: ForgotPasswordRequest, db: Session = Depends(ge
     user = db.query(User).filter(User.email == payload.email).first()
     sent = False
     if user and not user.email_verified:
-        token = create_access_token(user.id, user.role_name)
+        token = create_purpose_token(user.id, "email_verify", expires_minutes=60 * 24)
         sent = send_transactional_email(
             to_email=user.email,
             subject="Verify your Proof2Pay Africa email",

@@ -273,7 +273,7 @@ export function ContributorProfilePage() {
         </div>
 
         {/* Resume / CV Summary (for clients reviewing before assigning work) */}
-        {contributor.resumeText && (
+        {(contributor.resumeText || contributor.hasResume) && (
           <Reveal>
             <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">

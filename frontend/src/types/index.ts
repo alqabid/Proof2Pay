@@ -301,6 +301,7 @@ export interface ContributorProfile {
   resumeFilename?: string
   resumeText?: string
   resumeUpdatedAt?: string
+  hasResume?: boolean
   matchScore?: number
   matchReason?: string
 }

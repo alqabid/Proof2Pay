@@ -1,12 +1,18 @@
 from pathlib import Path
+import re
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
+from app.core.permissions import get_optional_current_user
+from app.models.user import User
 from app.services.storage_service import upload_file_bytes
 
 router = APIRouter(prefix="/storage", tags=["File Storage"])
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_ANONYMOUS_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
+# Signed-out visitors may only upload a signup photo or a vacancy-application CV.
+ANONYMOUS_FOLDERS = {"avatars", "cvs"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx"}
 ALLOWED_MIME_TYPES = {
     "image/jpeg",
@@ -38,8 +44,16 @@ def _has_valid_magic_bytes(ext: str, content: bytes) -> bool:
 async def upload_file(
     file: UploadFile = File(...),
     folder: str = Form(default="documents"),
+    viewer: User | None = Depends(get_optional_current_user),
 ) -> dict[str, str]:
     """Upload a validated CV, passport portrait, or deliverable (extension, MIME, and magic-byte verified)."""
+    clean_folder = re.sub(r"[^a-zA-Z0-9_-]", "", folder).lower() or "general"
+    if viewer is None and clean_folder not in ANONYMOUS_FOLDERS:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in to upload files to this location.",
+        )
+
     ext = Path(file.filename or "").suffix.lower()
     content_type = (file.content_type or "").lower()
     if ext not in ALLOWED_EXTENSIONS or (content_type and content_type not in ALLOWED_MIME_TYPES):
@@ -51,10 +65,14 @@ async def upload_file(
     content = await file.read()
     if not content:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")
-    if len(content) > MAX_UPLOAD_BYTES:
+    if len(content) > MAX_UPLOAD_BYTES or (viewer is None and len(content) > MAX_ANONYMOUS_UPLOAD_BYTES):
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail="File exceeds 10 MB upload limit",
+            detail=(
+                "File exceeds the 10 MB upload limit"
+                if viewer is not None
+                else "File exceeds the 5 MB limit for signed-out uploads"
+            ),
         )
     if not _has_valid_magic_bytes(ext, content):
         raise HTTPException(
@@ -63,7 +81,7 @@ async def upload_file(
         )
 
     return upload_file_bytes(
-        folder=folder,
+        folder=clean_folder,
         filename=file.filename or f"upload{ext}",
         content=content,
         content_type=content_type or "application/octet-stream",

@@ -73,7 +73,6 @@ export function AppRouter() {
           <Route path="/client/ai-assistant" element={<AIProjectAssistantPage />} />
           <Route path="/client/projects" element={<ClientProjectsPage />} />
           <Route path="/client/contributors" element={<ClientContributorsPage />} />
-          <Route path="/workspace/proj-mensah-pastry" element={<ProjectWorkspacePage />} />
           <Route path="/client/messages" element={<ClientMessagesPage />} />
           <Route path="/client/payments" element={<ClientPaymentsPage />} />
           <Route path="/client/reviews" element={<ClientReviewsPage />} />
