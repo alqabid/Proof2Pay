@@ -15,7 +15,8 @@ import {
   DialogTitle,
   Label,
 } from '@/components/ui/primitives'
-import { useApplyToProject, useProjects } from '@/hooks/useQueries'
+import { useAuth } from '@/contexts/AuthContext'
+import { useApplyToProject, useContributor, useProjects } from '@/hooks/useQueries'
 import { cn, formatCurrency } from '@/lib/utils'
 import type { Project, ServiceCategory } from '@/types'
 
@@ -28,7 +29,34 @@ const CATEGORIES: Array<ServiceCategory | 'All'> = [
   'Writing & Communication',
 ]
 
+function scoreProjectMatch(
+  project: Project,
+  terms: string[],
+): number {
+  if (!terms.length) return 0
+  const haystack = [
+    project.title,
+    project.overview,
+    project.category,
+    ...project.requiredSkills,
+    ...project.services,
+  ]
+    .join(' ')
+    .toLowerCase()
+
+  let hits = 0
+  for (const term of terms) {
+    if (term.length >= 2 && haystack.includes(term)) hits += 1
+  }
+  return hits
+}
+
 export function OpportunityDiscoveryPage() {
+  const { isAuthenticated, user } = useAuth()
+  const { data: myProfile } = useContributor(
+    isAuthenticated && user?.role === 'contributor' ? user.id : '',
+  )
+  const [feedMode, setFeedMode] = useState<'matched' | 'all'>('matched')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<ServiceCategory | 'All'>('All')
   const [skill, setSkill] = useState('')
@@ -53,6 +81,41 @@ export function OpportunityDiscoveryPage() {
   })
 
   const applyMutation = useApplyToProject()
+
+  const profileTerms = Array.from(
+    new Set(
+      [
+        ...(myProfile?.skills ?? []),
+        ...(myProfile?.offeredFields ?? []),
+        ...(myProfile?.interests ?? []),
+        myProfile?.primaryField ?? '',
+      ]
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length >= 2),
+    ),
+  )
+  const hasProfileSignals =
+    isAuthenticated && user?.role === 'contributor' && profileTerms.length > 0
+  const hasManualSearch =
+    Boolean(search.trim()) || Boolean(skill.trim()) || category !== 'All' || Boolean(maxBudget) || Boolean(maxWeeks)
+
+  const liveProjects = isAuthenticated
+    ? (projects ?? []).filter((p) => !p.id.startsWith('proj-'))
+    : (projects ?? [])
+
+  const matchedProjects = hasProfileSignals
+    ? liveProjects
+        .map((p) => ({ project: p, score: scoreProjectMatch(p, profileTerms) }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((entry) => entry.project)
+    : liveProjects
+
+  // Upwork pattern: personalized feed by default; manual search/filters override across all open jobs
+  const displayedProjects =
+    hasProfileSignals && feedMode === 'matched' && !hasManualSearch
+      ? matchedProjects
+      : liveProjects
 
   const handleOpenApply = (project: Project) => {
     setApplyingProject(project)
@@ -123,7 +186,41 @@ export function OpportunityDiscoveryPage() {
       />
 
       <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
-        {/* Category Pills */}
+        {/* Personalized Feed Switcher (Best Matches vs All Available Jobs) */}
+        {hasProfileSignals && !hasManualSearch && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest-900/10 bg-white px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFeedMode('matched')}
+                className={cn(
+                  'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition',
+                  feedMode === 'matched'
+                    ? 'bg-forest-900 text-lime'
+                    : 'bg-sand text-forest-800 hover:bg-sand-deep',
+                )}
+              >
+                Matched to Your Profile ({matchedProjects.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFeedMode('all')}
+                className={cn(
+                  'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition',
+                  feedMode === 'all'
+                    ? 'bg-forest-900 text-lime'
+                    : 'bg-sand text-forest-800 hover:bg-sand-deep',
+                )}
+              >
+                All Open Jobs ({liveProjects.length})
+              </button>
+            </div>
+            <p className="text-xs text-forest-700/75">
+              Ranked by your CV, skills &amp; interests. Type in search above to explore any field.
+            </p>
+          </div>
+        )}
+
         {/* Category + Sort bar */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -164,26 +261,43 @@ export function OpportunityDiscoveryPage() {
           <LoadingState label="Searching opportunities..." />
         ) : isError ? (
           <ErrorState onRetry={() => refetch()} />
-        ) : !projects?.length ? (
+        ) : !displayedProjects.length ? (
           <EmptyState
-            title="No matching opportunities"
-            description="Try clearing a filter or searching for another skill."
-            actionLabel="Reset Filters"
+            title={
+              hasProfileSignals && feedMode === 'matched' && !hasManualSearch
+                ? 'No open jobs match your profile yet'
+                : 'No matching opportunities'
+            }
+            description={
+              hasProfileSignals && feedMode === 'matched' && !hasManualSearch
+                ? 'Switch to All Open Jobs or search by keyword to explore work outside your saved skills.'
+                : 'Try clearing a filter or searching for another skill.'
+            }
+            actionLabel={
+              hasProfileSignals && feedMode === 'matched' && !hasManualSearch
+                ? 'View All Open Jobs'
+                : 'Reset Filters'
+            }
             onAction={() => {
-              setSearch('')
-              setCategory('All')
-              setSkill('')
-              setMaxBudget('')
-              setMaxWeeks('')
+              if (hasProfileSignals && feedMode === 'matched' && !hasManualSearch) {
+                setFeedMode('all')
+              } else {
+                setSearch('')
+                setCategory('All')
+                setSkill('')
+                setMaxBudget('')
+                setMaxWeeks('')
+              }
             }}
           />
         ) : (
           <div className="space-y-8">
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {[...projects]
+              {[...displayedProjects]
                 .sort((a, b) => {
                   if (sortBy === 'budget_high') return b.budgetMax - a.budgetMax
                   if (sortBy === 'fastest') return a.durationWeeks - b.durationWeeks
+                  if (hasProfileSignals && feedMode === 'matched' && !hasManualSearch) return 0
                   return b.createdAt.localeCompare(a.createdAt)
                 })
                 .slice(0, visibleCount)
@@ -197,10 +311,10 @@ export function OpportunityDiscoveryPage() {
                   </Reveal>
                 ))}
             </div>
-            {projects.length > visibleCount && (
+            {displayedProjects.length > visibleCount && (
               <div className="flex justify-center">
                 <Button variant="outline" onClick={() => setVisibleCount((c) => c + 6)}>
-                  Load More Projects ({projects.length - visibleCount} remaining)
+                  Load More Projects ({displayedProjects.length - visibleCount} remaining)
                 </Button>
               </div>
             )}

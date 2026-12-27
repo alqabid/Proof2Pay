@@ -2,31 +2,49 @@
 import { Link } from 'react-router-dom'
 import personaAbenaImg from '@/assets/persona-abena.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
-import { ErrorState, LoadingState } from '@/components/common/StateFeedback'
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateFeedback'
 import { CountUp } from '@/components/motion/CountUp'
 import { Reveal } from '@/components/motion/Reveal'
 import { ProofOfWorkCard } from '@/components/profiles/ProofOfWorkCard'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/AuthContext'
 import { MOCK_PROOF_OF_WORK } from '@/data/mockData'
 import { useProofOfWork } from '@/hooks/useQueries'
 
 export function ProofOfWorkPage() {
+  const { isAuthenticated, user } = useAuth()
   const { data: records, isLoading, isError, refetch } = useProofOfWork()
-  const displayRecords = records && records.length > 0 ? records : MOCK_PROOF_OF_WORK
+
+  const isDemoAccount = user?.id === 'usr-kojo' || user?.id === 'con-kojo'
+  const personalRecords = (records ?? []).filter(
+    (r) =>
+      r.contributorId === user?.id ||
+      (user?.fullName && r.clientOrOrganisation.toLowerCase() === user.fullName.toLowerCase()),
+  )
+  const displayRecords =
+    isAuthenticated && !isDemoAccount
+      ? personalRecords
+      : records && records.length > 0
+        ? records
+        : MOCK_PROOF_OF_WORK
 
   return (
     <div className="pb-20">
       <PageHeroHeader
-        badge="Verified Professional Evidence"
-        title="Proof of Work"
-        highlight="Registry."
-        description="Every record below is a real business project delivered on Proof2Pay and signed off by the client, turning completed engagements into career evidence that travels with you."
+        badge={isAuthenticated ? 'Your Verified Evidence' : 'Verified Professional Evidence'}
+        title={isAuthenticated ? 'Your Proof' : 'Proof of Work'}
+        highlight={isAuthenticated ? 'of Work.' : 'Registry.'}
+        description={
+          isAuthenticated
+            ? 'Every client-approved project and verifiable certificate you earn on Proof2Pay appears here.'
+            : 'Every record below is a real business project delivered on Proof2Pay and signed off by the client, turning completed engagements into career evidence that travels with you.'
+        }
         image={personaAbenaImg}
         imageAlt="Young African graduate smiling with a tablet in a co-working space"
         footer={
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              { label: 'Verified engagements', value: displayRecords.length, suffix: '' },
+              { label: isAuthenticated ? 'Your verified jobs' : 'Verified engagements', value: displayRecords.length, suffix: '' },
               { label: 'Client sign-off rate', value: 100, suffix: '%' },
               { label: 'CV years required', value: 0, suffix: ' yrs' },
             ].map((s) => (
@@ -48,11 +66,21 @@ export function ProofOfWorkPage() {
           <LoadingState label="Loading verified Proof of Work..." />
         ) : isError ? (
           <ErrorState onRetry={() => refetch()} />
+        ) : displayRecords.length === 0 ? (
+          <EmptyState
+            title="No verified Proof of Work yet"
+            description="Complete a project milestone on Proof2Pay and receive client approval to earn your first verifiable certificate."
+            actionLabel={user?.role === 'client' ? 'Post a Job with AI' : 'Browse Matching Jobs'}
+            onAction={() => {
+              window.location.href = user?.role === 'client' ? '/client/ai-assistant' : '/opportunities'
+            }}
+          />
         ) : (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-forest-700">
-                Showing {displayRecords.length} verified client-approved Proof of Work records.
+                Showing {displayRecords.length}{' '}
+                {isAuthenticated ? 'of your verified Proof of Work records.' : 'verified client-approved Proof of Work records.'}
               </p>
               <Link to="/verify">
                 <Button variant="outline" size="sm">
