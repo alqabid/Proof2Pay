@@ -109,3 +109,14 @@ def test_auth_rate_limit_blocks_brute_force(client):
         )
         last_status = res.status_code
     assert last_status == 429
+
+
+def test_storage_upload_rejects_spoofed_magic_bytes(client):
+    headers = _register_and_login(client, f"magic_{uuid4().hex[:8]}@example.com")
+    res = client.post(
+        "/api/v1/storage/upload",
+        headers=headers,
+        files={"file": ("spoofed.pdf", b"MZ\x90\x00not_actually_a_pdf", "application/pdf")},
+    )
+    assert res.status_code == 400
+

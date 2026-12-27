@@ -4,11 +4,12 @@ import hmac
 import uuid
 
 import httpx
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.admin import AuditLog
-from app.models.payment import Payment, PaymentEvent
+from app.models.payment import Payment, PaymentEvent, Transaction
 from app.models.project import Project, ProjectDeliverable
 from app.models.proof_of_work import Certificate, ProofOfWork, VerificationRecord
 from app.models.user import ClientProfile, User
@@ -186,12 +187,46 @@ class PaymentService:
         payout_channel: str = "momo",
         payout_destination: str | None = None,
     ) -> Payment:
-        """Transition a payment from escrow to released and record audit trail."""
+        """Transition a payment from escrow to released, compute server-side platform fee, and record audit trail."""
+        if payment.escrow_status == "released":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Escrow funds have already been released.",
+            )
+        if payment.escrow_status == "disputed":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot release disputed escrow funds until resolved.",
+            )
+
+        settings = get_settings()
+        gross = float(payment.amount)
+        platform_fee = round(gross * settings.platform_fee_rate, 2)
+        net_payout = round(gross - platform_fee, 2)
+
         payment.escrow_status = "released"
         payment.status = "settled"
         payment.payout_channel = payout_channel
         if payout_destination:
             payment.payout_destination = payout_destination
+        db.add(
+            Transaction(
+                payment_id=payment.id,
+                tx_type="platform_fee",
+                amount=platform_fee,
+                currency=payment.currency,
+                status="settled",
+            )
+        )
+        db.add(
+            Transaction(
+                payment_id=payment.id,
+                tx_type="payout",
+                amount=net_payout,
+                currency=payment.currency,
+                status="settled",
+            )
+        )
         db.add(
             AuditLog(
                 actor_id=actor_id,
@@ -199,7 +234,9 @@ class PaymentService:
                 resource_type="payment",
                 resource_id=payment.id,
                 details={
-                    "amount": float(payment.amount),
+                    "gross_amount": gross,
+                    "platform_fee": platform_fee,
+                    "net_payout": net_payout,
                     "currency": payment.currency,
                     "channel": payout_channel,
                 },
@@ -254,7 +291,18 @@ class PaymentService:
             if reference
             else None
         )
-        if payment and verified and event_type == "charge.success":
+        already_processed = (
+            db.query(PaymentEvent)
+            .filter(
+                PaymentEvent.payment_id == payment.id,
+                PaymentEvent.event_type == event_type,
+                PaymentEvent.signature_verified == "true",
+            )
+            .first()
+            if payment and verified
+            else None
+        )
+        if payment and verified and event_type == "charge.success" and not already_processed:
             payment.status = "settled"
             payment.escrow_status = "held_in_escrow"
 

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
-from app.models.project import Project, ProjectMilestone
+from app.models.project import Project, ProjectApplication, ProjectEngagement, ProjectMilestone
 from app.models.proof_of_work import Certificate, ProofOfWork
 from app.models.user import User
 from app.models.workflow import Revision, Submission
@@ -41,6 +41,8 @@ def create_milestone(
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    if project.client_id != current_user.id and current_user.role_name != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to add milestones to this project")
     milestone = ProjectMilestone(
         project_id=project_id,
         title=payload.title,
@@ -64,6 +66,24 @@ def submit_work(
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    engagement = (
+        db.query(ProjectEngagement)
+        .filter(ProjectEngagement.project_id == project_id)
+        .first()
+    )
+    if engagement and engagement.contributor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not assigned to this project")
+    if not engagement:
+        has_app = (
+            db.query(ProjectApplication)
+            .filter(
+                ProjectApplication.project_id == project_id,
+                ProjectApplication.contributor_id == current_user.id,
+            )
+            .first()
+        )
+        if not has_app:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Apply or be assigned before submitting work")
     submission = Submission(
         project_id=project_id,
         milestone_id=payload.milestone_id,

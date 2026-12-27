@@ -36,7 +36,7 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             raw = v.strip()
             if not raw:
-                return ["*"]
+                return ["https://proof2pay.vercel.app"]
             if raw.startswith("["):
                 try:
                     parsed = json.loads(raw)
@@ -45,8 +45,9 @@ class Settings(BaseSettings):
                 except json.JSONDecodeError:
                     pass
             return [item.strip().strip("'\"") for item in raw.split(",") if item.strip()]
-        return ["*"]
+        return ["https://proof2pay.vercel.app"]
 
+    platform_fee_rate: float = 0.05
     redis_url: str = "redis://localhost:6379/0"
     ai_service_url: str = "http://localhost:8001/v1"
     ai_service_timeout_seconds: int = 20
