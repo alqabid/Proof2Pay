@@ -263,8 +263,14 @@ export function SignupPage() {
       if (pendingCvFile) {
         try {
           await contributorService.parseResumeFile(pendingCvFile)
-        } catch {
-          // Non-blocking: account is created; user can re-upload in Profile Settings
+        } catch (cvErr) {
+          const msg = cvErr instanceof Error ? cvErr.message : 'Could not read your CV file.'
+          navigate('/contributor/settings', {
+            state: {
+              cvWarning: `Your account was created, but CV parsing failed: ${msg} You can upload a different file or paste your CV text below.`,
+            },
+          })
+          return
         }
       } else if (linkedinSummary.trim().length >= 20) {
         try {

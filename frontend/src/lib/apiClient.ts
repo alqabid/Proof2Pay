@@ -16,6 +16,9 @@ apiClient.interceptors.request.use((config) => {
   if (token && token !== 'mock-jwt-token-proof2pay') {
     config.headers.Authorization = `Bearer ${token}`
   }
+  if (config.data instanceof FormData && config.headers) {
+    delete config.headers['Content-Type']
+  }
   return config
 })
 

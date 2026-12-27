@@ -231,7 +231,20 @@ def _apply_parsed_resume(
         profile.resume_text = parsed["extracted_text"]
         profile.resume_updated_at = datetime.now(timezone.utc)
         if parsed["skills"]:
-            _sync_skills(profile, parsed["skills"], db)
+            existing_skills = [
+                r[0]
+                for r in db.query(Skill.name)
+                .join(ContributorSkill, ContributorSkill.skill_id == Skill.id)
+                .filter(ContributorSkill.contributor_id == profile.id)
+                .all()
+            ]
+            seen = {s.lower() for s in existing_skills}
+            merged = list(existing_skills)
+            for s in parsed["skills"]:
+                if s.lower() not in seen:
+                    seen.add(s.lower())
+                    merged.append(s)
+            _sync_skills(profile, merged, db)
         db.commit()
 
     return ResumeParseResponse(
@@ -254,10 +267,22 @@ async def upload_and_parse_resume(
     current_user: User = Depends(require_roles("contributor")),
     db: Session = Depends(get_db),
 ):
+    filename = (file.filename or "resume.txt").strip()
+    allowed_exts = (".pdf", ".docx", ".txt", ".md")
+    if not filename.lower().endswith(allowed_exts):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported CV format. Please upload a PDF, DOCX, TXT, or MD file.",
+        )
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded resume is empty")
-    text = ResumeService.extract_text(file.filename or "resume.txt", raw_bytes)
+    if len(raw_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CV file exceeds the 10 MB size limit.",
+        )
+    text = ResumeService.extract_text(filename, raw_bytes)
     if len(text.strip()) < 15:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

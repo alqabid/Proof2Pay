@@ -1,6 +1,6 @@
-﻿import { useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Eye, FileText, Globe, ImagePlus, Loader2, Plus, Trash2, Upload, Wand2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { KycVerificationCard } from '@/components/common/KycVerificationCard'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
 import { EmptyState, LoadingState, StatusBadge } from '@/components/common/StateFeedback'
@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
-import { useApplications, usePayments } from '@/hooks/useQueries'
+import { useApplications, useContributor, usePayments } from '@/hooks/useQueries'
 import { matchWorkFields } from '@/data/workFields'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { contributorService } from '@/services/contributorService'
@@ -103,38 +103,27 @@ export function ContributorMessagesPage() {
 
 export function ContributorSettingsPage() {
   const { user } = useAuth()
+  const location = useLocation()
+  const cvWarning = (location.state as { cvWarning?: string } | null)?.cvWarning ?? null
+  const { data: savedProfile } = useContributor(user?.id || '')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const hydratedRef = useRef(false)
 
   const [resumeFilename, setResumeFilename] = useState<string>('')
   const [resumeText, setResumeText] = useState<string>('')
-  const [headline, setHeadline] = useState<string>('Self-Taught Developer | React & Python')
-  const [bio, setBio] = useState<string>(
-    'Hands-on builder focused on helping African SMEs launch clean websites, branding, and digital workflows.'
-  )
+  const [headline, setHeadline] = useState<string>('')
+  const [bio, setBio] = useState<string>('')
   const [backgroundType, setBackgroundType] =
     useState<ContributorProfile['backgroundType']>('self_taught')
-  const [skills, setSkills] = useState<string[]>(['React', 'Python', 'Tailwind CSS'])
+  const [skills, setSkills] = useState<string[]>([])
   const [skillDraft, setSkillDraft] = useState('')
-  const [qualifications, setQualifications] = useState<string[]>([
-    'Self-directed builds & online coursework',
-  ])
+  const [qualifications, setQualifications] = useState<string[]>([])
   const [qualDraft, setQualDraft] = useState('')
-  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([
-    {
-      id: 'port-local-1',
-      title: 'Personal SME Storefront Prototype',
-      description: 'Unpublished prototype built to practice mobile-first ordering and WhatsApp checkout.',
-      skillsUsed: ['React', 'Tailwind CSS'],
-      category: 'Personal Build',
-    },
-  ])
+  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([])
   const [projectTitle, setProjectTitle] = useState('')
   const [projectDesc, setProjectDesc] = useState('')
-  const [projectField, setProjectField] = useState('Software Engineer')
-  const [offeredFields, setOfferedFields] = useState<string[]>([
-    'Full-Stack Web Developer',
-    'Graphic Designer',
-  ])
+  const [projectField, setProjectField] = useState('')
+  const [offeredFields, setOfferedFields] = useState<string[]>([])
   const [showFieldMatches, setShowFieldMatches] = useState(false)
   const [projectGithub, setProjectGithub] = useState('')
   const [projectLink, setProjectLink] = useState('')
@@ -160,13 +149,31 @@ export function ContributorSettingsPage() {
   const [parsing, setParsing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(cvWarning)
+
+  useEffect(() => {
+    if (!savedProfile || hydratedRef.current) return
+    hydratedRef.current = true
+    if (savedProfile.headline) setHeadline(savedProfile.headline)
+    if (savedProfile.bio) setBio(savedProfile.bio)
+    if (savedProfile.backgroundType) setBackgroundType(savedProfile.backgroundType)
+    if (savedProfile.skills?.length) setSkills(savedProfile.skills)
+    if (savedProfile.qualifications?.length) setQualifications(savedProfile.qualifications)
+    if (savedProfile.portfolio?.length) setPortfolio(savedProfile.portfolio)
+    if (savedProfile.primaryField) setProjectField(savedProfile.primaryField)
+    if (savedProfile.offeredFields?.length) setOfferedFields(savedProfile.offeredFields)
+    if (savedProfile.socialLinks) setSocialLinks((prev) => ({ ...prev, ...savedProfile.socialLinks }))
+    if (savedProfile.resumeFilename) setResumeFilename(savedProfile.resumeFilename)
+    if (savedProfile.resumeText) setResumeText(savedProfile.resumeText)
+  }, [savedProfile])
 
   const applyParsedResult = (res: Awaited<ReturnType<typeof contributorService.parseResumeFile>>) => {
     setHeadline(res.headline)
     setBio(res.bio)
     setBackgroundType(res.backgroundType)
-    if (res.skills.length) setSkills(res.skills)
+    if (res.skills.length) {
+      setSkills((prev) => Array.from(new Set([...prev, ...res.skills])))
+    }
     if (res.qualifications.length) setQualifications(res.qualifications)
     if (res.portfolioItems.length) setPortfolio(res.portfolioItems)
     setResumeFilename(res.filename)
