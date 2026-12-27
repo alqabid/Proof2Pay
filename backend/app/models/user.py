@@ -74,6 +74,7 @@ class ContributorProfile(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     # Resume / CV, Multi-Work Fields, Social Handles & Personal Builds
     primary_field: Mapped[Optional[str]] = mapped_column(String(140))
+    cover_image_url: Mapped[Optional[str]] = mapped_column(Text)
     offered_fields: Mapped[list] = mapped_column(JSON, default=list)
     social_links: Mapped[dict] = mapped_column(JSON, default=dict)
     resume_filename: Mapped[Optional[str]] = mapped_column(String(255))

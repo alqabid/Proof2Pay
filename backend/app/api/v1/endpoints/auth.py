@@ -37,6 +37,15 @@ from app.schemas.auth import (
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def _sanitize_avatar_url(url: str | None) -> str | None:
+    if not url or not url.strip():
+        return None
+    clean = url.strip()
+    if "googleusercontent.com" in clean.lower():
+        return None
+    return clean
+
+
 def _user_out(user: User) -> UserOut:
     cp = user.client_profile
     return UserOut(
@@ -46,7 +55,7 @@ def _user_out(user: User) -> UserOut:
         role=user.role_name,
         country=user.country,
         city=user.city,
-        avatar_url=user.avatar_url,
+        avatar_url=_sanitize_avatar_url(user.avatar_url),
         whatsapp_number=user.whatsapp_number,
         whatsapp_verified=user.whatsapp_verified,
         email_verified=user.email_verified,
@@ -150,7 +159,7 @@ def register(
         role_name=payload.role,
         country=payload.country,
         city=payload.city,
-        avatar_url=payload.avatar_url,
+        avatar_url=_sanitize_avatar_url(payload.avatar_url),
         whatsapp_number=payload.whatsapp_number.strip() if payload.whatsapp_number else None,
         whatsapp_verified=False,
     )
@@ -227,7 +236,7 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
     settings = get_settings()
     email = str(payload.email).lower() if payload.email else ""
     full_name = payload.full_name or ""
-    avatar_url = payload.avatar_url
+    avatar_url = _sanitize_avatar_url(payload.avatar_url)
 
     if payload.id_token:
         try:
@@ -236,7 +245,6 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
         email = identity.email
         full_name = identity.full_name
-        avatar_url = identity.avatar_url or avatar_url
     elif payload.access_token:
         try:
             identity = verify_google_access_token(payload.access_token)
@@ -244,7 +252,6 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
         email = identity.email
         full_name = identity.full_name
-        avatar_url = identity.avatar_url or avatar_url
     elif settings.app_env == "production":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -255,6 +262,10 @@ def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Google email or id_token is required")
 
     user = db.query(User).filter(User.email == email).first()
+    if user and user.avatar_url and "googleusercontent.com" in user.avatar_url.lower():
+        user.avatar_url = None
+        db.commit()
+        db.refresh(user)
     if not user:
         if not payload.create_if_missing:
             raise HTTPException(

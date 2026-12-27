@@ -74,13 +74,14 @@ export function LoginPage() {
         {pendingGoogleUser && (
           <div className="rounded-2xl border border-forest-900/15 bg-sand p-4 text-left">
             <div className="flex items-center gap-3">
-              {pendingGoogleUser.avatarUrl && (
-                <img
-                  src={pendingGoogleUser.avatarUrl}
-                  alt={pendingGoogleUser.fullName}
-                  className="h-10 w-10 rounded-full object-cover"
-                />
-              )}
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-900 font-display text-xs font-bold text-lime">
+                {pendingGoogleUser.fullName
+                  .split(' ')
+                  .slice(0, 2)
+                  .map((n) => n[0])
+                  .join('')
+                  .toUpperCase()}
+              </div>
               <div>
                 <p className="text-xs font-semibold text-forest-950">
                   We noticed you&apos;re new here, {pendingGoogleUser.fullName}
@@ -122,7 +123,6 @@ export function LoginPage() {
                 const user = await loginWithGoogle({
                   email: googleUser.email,
                   fullName: googleUser.fullName,
-                  avatarUrl: googleUser.avatarUrl,
                   accessToken: googleUser.accessToken,
                   role: 'contributor',
                   createIfMissing: false,

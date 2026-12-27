@@ -19,6 +19,7 @@ import { env } from '@/lib/env'
 import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { communicationService } from '@/services/communicationService'
 import { projectService } from '@/services/projectService'
+import { storageService } from '@/services/storageService'
 
 export function ClientProjectsPage() {
   const { user } = useAuth()
@@ -515,29 +516,36 @@ export function ClientSettingsPage() {
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '')
   const [saved, setSaved] = useState(false)
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setAvatarUrl(reader.result)
+    try {
+      const uploaded = await storageService.uploadFile(file, 'avatars')
+      setAvatarUrl(uploaded.url)
+    } catch {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') setAvatarUrl(reader.result)
+      }
+      reader.readAsDataURL(file)
     }
-    reader.readAsDataURL(file)
   }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    const cleanAvatar = avatarUrl || ''
     const patch = {
       fullName: fullName.trim() || user?.fullName,
       businessName: companyName.trim() || undefined,
       displayAs: companyName.trim() ? publishAs : ('personal' as const),
       city: city.trim(),
       country: country.trim(),
-      avatarUrl: avatarUrl || undefined,
+      avatarUrl: cleanAvatar || undefined,
     }
     updateUser(patch)
     try {
-      await communicationService.updateProfile(patch)
+      await communicationService.updateProfile({ ...patch, avatarUrl: cleanAvatar })
     } catch {
       // local state already updated
     }
@@ -578,10 +586,17 @@ export function ClientSettingsPage() {
                   className="hidden"
                   onChange={handlePhotoUpload}
                 />
-                <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                  <Camera className="h-4 w-4" />
-                  Change Photo
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                    <Camera className="h-4 w-4" />
+                    {avatarUrl ? 'Change Photo' : 'Upload Photo'}
+                  </Button>
+                  {avatarUrl && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setAvatarUrl('')}>
+                      Remove
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
 

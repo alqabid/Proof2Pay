@@ -59,8 +59,9 @@ class UserUpdateRequest(BaseModel):
 class ContributorProfileUpdate(BaseModel):
     headline: str | None = Field(default=None, max_length=200)
     bio: str | None = None
+    cover_image_url: str | None = None
     primary_field: str | None = None
-    offered_fields: list[str] = []
+    offered_fields: list[str] | None = None
     background_type: str | None = None
     availability: str | None = None
     hourly_rate_usd: float | None = Field(default=None, ge=0)
@@ -99,6 +100,7 @@ class ContributorProfileOut(BaseModel):
     country: str
     city: str
     avatar_url: str | None = None
+    cover_image_url: str | None = None
     headline: str
     bio: str
     primary_field: str | None = None

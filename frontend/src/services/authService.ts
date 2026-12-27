@@ -29,6 +29,11 @@ interface BackendTokenResponse {
 
 function mapBackendAuth(raw: BackendTokenResponse): AuthResponse {
   const u = raw.user
+  const rawAvatar = u.avatar_url || undefined
+  const avatarUrl =
+    rawAvatar && !rawAvatar.toLowerCase().includes('googleusercontent.com')
+      ? rawAvatar
+      : undefined
   return {
     accessToken: raw.access_token,
     tokenType: raw.token_type || 'bearer',
@@ -39,7 +44,7 @@ function mapBackendAuth(raw: BackendTokenResponse): AuthResponse {
       role: u.role,
       country: u.country,
       city: u.city,
-      avatarUrl: u.avatar_url || undefined,
+      avatarUrl,
       whatsappNumber: u.whatsapp_number || undefined,
       whatsappVerified: Boolean(u.whatsapp_verified),
       emailVerified: Boolean(u.email_verified),
@@ -133,7 +138,7 @@ export const authService = {
         role: payload.role ?? 'contributor',
         country: 'Ghana',
         city: 'Accra',
-        avatarUrl: payload.avatarUrl,
+        avatarUrl: undefined,
         emailVerified: true,
         createdAt: new Date().toISOString(),
       }
@@ -147,7 +152,6 @@ export const authService = {
       email: payload.email,
       full_name: payload.fullName,
       role: payload.role ?? 'contributor',
-      avatar_url: payload.avatarUrl,
       access_token: payload.accessToken,
       create_if_missing: payload.createIfMissing ?? true,
     })

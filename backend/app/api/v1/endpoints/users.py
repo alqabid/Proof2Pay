@@ -31,6 +31,15 @@ from app.services.resume_service import ResumeService
 router = APIRouter(tags=["Users & Profiles"])
 
 
+def _sanitize_avatar_url(url: str | None) -> str | None:
+    if not url or not url.strip():
+        return None
+    clean = url.strip()
+    if "googleusercontent.com" in clean.lower():
+        return None
+    return clean
+
+
 def _serialize_contributor(
     profile: ContributorProfile,
     db: Session,
@@ -59,7 +68,8 @@ def _serialize_contributor(
         full_name=user.full_name if user else "Contributor",
         country=user.country if user else "",
         city=user.city if user else "",
-        avatar_url=user.avatar_url if user else None,
+        avatar_url=_sanitize_avatar_url(user.avatar_url) if user else None,
+        cover_image_url=profile.cover_image_url,
         headline=profile.headline,
         bio=profile.bio,
         primary_field=profile.primary_field,
@@ -104,7 +114,7 @@ def _serialize_user_out(user: User) -> UserOut:
         role=user.role_name,
         country=user.country,
         city=user.city,
-        avatar_url=user.avatar_url,
+        avatar_url=_sanitize_avatar_url(user.avatar_url),
         whatsapp_number=user.whatsapp_number,
         whatsapp_verified=user.whatsapp_verified,
         email_verified=user.email_verified,
@@ -126,6 +136,8 @@ def update_me(
     db: Session = Depends(get_db),
 ):
     data = payload.model_dump(exclude_none=True)
+    if "avatar_url" in data:
+        data["avatar_url"] = _sanitize_avatar_url(data["avatar_url"])
     business_name = data.pop("business_name", None)
     display_as = data.pop("display_as", None)
 
@@ -208,6 +220,8 @@ def update_contributor_profile(
         db.flush()
 
     data = payload.model_dump(exclude_none=True)
+    if "cover_image_url" in data:
+        data["cover_image_url"] = data["cover_image_url"].strip() or None
     skills = data.pop("skills", None)
     portfolio_items = data.pop("portfolio_items", None)
 

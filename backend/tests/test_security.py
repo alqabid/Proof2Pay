@@ -269,4 +269,70 @@ def test_reset_and_verify_tokens_reject_token_confusion(client):
     assert valid_reset.status_code == 200, valid_reset.text
 
 
+def test_google_auth_never_imports_google_avatar(client):
+    email = f"gphoto_{uuid4().hex[:8]}@example.com"
+    res = client.post(
+        "/api/v1/auth/google",
+        json={
+            "email": email,
+            "full_name": "Google Photo Test",
+            "role": "contributor",
+            "avatar_url": "https://lh3.googleusercontent.com/a/some-google-photo",
+        },
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["user"]["avatar_url"] is None
+
+    token = res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    set_custom = client.patch(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"avatar_url": "/uploads/avatars/custom.jpg"},
+    )
+    assert set_custom.status_code == 200, set_custom.text
+    assert set_custom.json()["avatar_url"] == "/uploads/avatars/custom.jpg"
+
+    clear_custom = client.patch(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"avatar_url": ""},
+    )
+    assert clear_custom.status_code == 200, clear_custom.text
+    assert clear_custom.json()["avatar_url"] is None
+
+
+def test_contributor_cover_image_update_and_clear(client):
+    headers = _register_and_login(client, f"cover_{uuid4().hex[:8]}@example.com", role="contributor")
+    set_cover = client.patch(
+        "/api/v1/contributors/profile",
+        headers=headers,
+        json={
+            "offered_fields": ["Web Development"],
+            "cover_image_url": "/uploads/covers/my-banner.jpg",
+        },
+    )
+    assert set_cover.status_code == 200, set_cover.text
+    assert set_cover.json()["cover_image_url"] == "/uploads/covers/my-banner.jpg"
+    assert set_cover.json()["offered_fields"] == ["Web Development"]
+
+    preset_cover = client.patch(
+        "/api/v1/contributors/profile",
+        headers=headers,
+        json={"cover_image_url": "preset:slate"},
+    )
+    assert preset_cover.status_code == 200, preset_cover.text
+    assert preset_cover.json()["cover_image_url"] == "preset:slate"
+    assert preset_cover.json()["offered_fields"] == ["Web Development"]
+
+    clear_cover = client.patch(
+        "/api/v1/contributors/profile",
+        headers=headers,
+        json={"cover_image_url": ""},
+    )
+    assert clear_cover.status_code == 200, clear_cover.text
+    assert clear_cover.json()["cover_image_url"] is None
+
+
 

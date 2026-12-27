@@ -174,12 +174,19 @@ export const FIELD_SUGGESTIONS: FieldSuggestion[] = [
 
 function mapBackendContributor(raw: any): ContributorProfile {
   if (raw.fullName) return raw as ContributorProfile
+  const rawAvatar = raw.avatar_url || undefined
+  const avatarUrl =
+    rawAvatar && !rawAvatar.toLowerCase().includes('googleusercontent.com')
+      ? rawAvatar
+      : undefined
   return {
     id: raw.id,
+    userId: raw.user_id || undefined,
     fullName: raw.full_name || 'Contributor',
     country: raw.country || 'Africa',
     city: raw.city || '',
-    avatarUrl: raw.avatar_url || undefined,
+    avatarUrl,
+    coverImageUrl: raw.cover_image_url || undefined,
     headline: raw.headline || '',
     bio: raw.bio || '',
     primaryField: raw.primary_field || undefined,
@@ -341,6 +348,8 @@ export const contributorService = {
     headline: string
     bio: string
     primaryField?: string
+    offeredFields?: string[]
+    coverImageUrl?: string
     backgroundType: ContributorProfile['backgroundType']
     availability: ContributorProfile['availability']
     skills: string[]
@@ -354,7 +363,7 @@ export const contributorService = {
       await delay(300)
       return
     }
-    await apiClient.patch('/contributors/profile', {
+    const body: Record<string, unknown> = {
       headline: payload.headline,
       bio: payload.bio,
       primary_field: payload.primaryField,
@@ -379,6 +388,19 @@ export const contributorService = {
       })),
       resume_filename: payload.resumeFilename,
       resume_text: payload.resumeText,
+    }
+    if (payload.offeredFields !== undefined) body.offered_fields = payload.offeredFields
+    if (payload.coverImageUrl !== undefined) body.cover_image_url = payload.coverImageUrl
+    await apiClient.patch('/contributors/profile', body)
+  },
+
+  async updateCoverImage(coverImageUrl: string): Promise<void> {
+    if (env.useMockData) {
+      await delay(200)
+      return
+    }
+    await apiClient.patch('/contributors/profile', {
+      cover_image_url: coverImageUrl,
     })
   },
 

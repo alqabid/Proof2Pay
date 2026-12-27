@@ -12,7 +12,7 @@ router = APIRouter(prefix="/storage", tags=["File Storage"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_ANONYMOUS_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 # Signed-out visitors may only upload a signup photo or a vacancy-application CV.
-ANONYMOUS_FOLDERS = {"avatars", "cvs"}
+ANONYMOUS_FOLDERS = {"avatars", "covers", "cvs"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".doc", ".docx"}
 ALLOWED_MIME_TYPES = {
     "image/jpeg",

@@ -87,6 +87,9 @@ def ensure_schema_columns() -> None:
             ("message_type", "VARCHAR(32) DEFAULT 'text'"),
             ("action_label", "VARCHAR(120)"),
         ],
+        "contributor_profiles": [
+            ("cover_image_url", "TEXT"),
+        ],
     }
 
     with engine.begin() as conn:
@@ -103,3 +106,6 @@ def ensure_schema_columns() -> None:
 
         if not is_sqlite and "conversations" in table_names:
             conn.execute(text("ALTER TABLE conversations ALTER COLUMN project_id DROP NOT NULL"))
+
+        if "users" in table_names:
+            conn.execute(text("UPDATE users SET avatar_url = NULL WHERE avatar_url LIKE '%googleusercontent.com%'"))

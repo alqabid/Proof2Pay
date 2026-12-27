@@ -1,9 +1,16 @@
 import { apiClient } from '@/lib/apiClient'
+import { env } from '@/lib/env'
 
 export interface UploadedFileResult {
   url: string
   provider: string
   path: string
+}
+
+function resolveUploadedUrl(url: string): string {
+  if (!url || /^https?:\/\//i.test(url) || url.startsWith('data:')) return url
+  const origin = env.apiBaseUrl.replace(/\/api\/v1\/?$/, '')
+  return `${origin}${url.startsWith('/') ? url : `/${url}`}`
 }
 
 export const storageService = {
@@ -15,6 +22,6 @@ export const storageService = {
     const { data } = await apiClient.post<UploadedFileResult>('/storage/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
-    return data
+    return { ...data, url: resolveUploadedUrl(data.url) }
   },
 }

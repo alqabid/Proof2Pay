@@ -26,10 +26,23 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 const USER_STORAGE_KEY = 'p2p_user'
 const TOKEN_STORAGE_KEY = 'p2p_access_token'
 
+function sanitizeAvatarUrl(url?: string): string | undefined {
+  if (!url || url.toLowerCase().includes('googleusercontent.com')) return undefined
+  return url
+}
+
 function getInitialUser(): User | null {
   try {
     const raw = localStorage.getItem(USER_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as User) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as User
+    const cleanAvatar = sanitizeAvatarUrl(parsed.avatarUrl)
+    if (cleanAvatar !== parsed.avatarUrl) {
+      const cleaned = { ...parsed, avatarUrl: cleanAvatar }
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(cleaned))
+      return cleaned
+    }
+    return parsed
   } catch {
     return null
   }
@@ -40,9 +53,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false)
 
   const persistSession = (nextUser: User, token: string) => {
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser))
+    const cleaned = { ...nextUser, avatarUrl: sanitizeAvatarUrl(nextUser.avatarUrl) }
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(cleaned))
     localStorage.setItem(TOKEN_STORAGE_KEY, token)
-    setUser(nextUser)
+    setUser(cleaned)
   }
 
   const login = async (payload: LoginPayload) => {

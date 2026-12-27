@@ -1,10 +1,8 @@
-﻿import { useState } from 'react'
-import { Award, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Globe, GraduationCap, Lock, MapPin, Star } from 'lucide-react'
+﻿import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Award, Camera, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Globe, GraduationCap, Image as ImageIcon, Loader2, Lock, MapPin, RotateCcw, Star, Upload } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
-import heroConsultationImg from '@/assets/hero-consultation.jpg'
-import personaAbenaImg from '@/assets/persona-abena.jpg'
-import personaKojoImg from '@/assets/persona-kojo.jpg'
 import { Eyebrow } from '@/components/common/SectionHeading'
 import { GitHubIcon, SOCIAL_PLATFORMS } from '@/components/common/SocialIcons'
 import { ErrorState, LoadingState } from '@/components/common/StateFeedback'
@@ -14,13 +12,32 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useContributor } from '@/hooks/useQueries'
 import { formatDate } from '@/lib/utils'
+import { communicationService } from '@/services/communicationService'
+import { contributorService } from '@/services/contributorService'
+import { storageService } from '@/services/storageService'
+
+const COVER_PRESETS = [
+  { id: 'preset:forest', label: 'Classic Forest', className: 'bg-gradient-to-br from-[#0c1c14] via-[#132a1e] to-[#1a3a29]' },
+  { id: 'preset:slate', label: 'Deep Slate', className: 'bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#162032]' },
+  { id: 'preset:charcoal', label: 'Warm Charcoal', className: 'bg-gradient-to-br from-[#181715] via-[#26231f] to-[#1f2922]' },
+  { id: 'preset:olive', label: 'Olive Dusk', className: 'bg-gradient-to-br from-[#142016] via-[#233322] to-[#2e3b24]' },
+] as const
 
 export function ContributorProfilePage() {
   const { id = 'con-kojo' } = useParams()
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, user, updateUser } = useAuth()
+  const queryClient = useQueryClient()
   const { data: contributor, isLoading, isError } = useContributor(id)
   const [resumeExpanded, setResumeExpanded] = useState(false)
-  const isOwnProfile = Boolean(user && (user.id === id || user.id === contributor?.id))
+  const [coverMenuOpen, setCoverMenuOpen] = useState(false)
+  const [localCover, setLocalCover] = useState<string | null | undefined>(undefined)
+  const [localAvatar, setLocalAvatar] = useState<string | null | undefined>(undefined)
+  const [uploadingCover, setUploadingCover] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [mediaNotice, setMediaNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
+  const coverInputRef = useRef<HTMLInputElement>(null)
+  const isOwnProfile = Boolean(user && (user.id === id || user.id === contributor?.id || user.id === contributor?.userId))
 
   if (isLoading) {
     return (
@@ -47,17 +64,112 @@ export function ContributorProfilePage() {
     )
   }
 
-  const heroPhoto = id.includes('abena') ? personaAbenaImg : id.includes('kojo') ? personaKojoImg : heroConsultationImg
+  const activeCover = localCover !== undefined ? (localCover || undefined) : contributor.coverImageUrl
+  const activeAvatar = localAvatar !== undefined ? (localAvatar || undefined) : contributor.avatarUrl
+  const isPresetCover = Boolean(activeCover && activeCover.startsWith('preset:'))
+  const matchedPreset = COVER_PRESETS.find((p) => p.id === activeCover) ?? COVER_PRESETS[0]
+  const hasCustomCoverImage = Boolean(activeCover && !isPresetCover)
+
+  const readFileAsDataUrl = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read file')))
+      reader.onerror = () => reject(new Error('Could not read file'))
+      reader.readAsDataURL(file)
+    })
+
+  const showNotice = (kind: 'ok' | 'err', text: string) => {
+    setMediaNotice({ kind, text })
+    window.setTimeout(() => setMediaNotice((curr) => (curr?.text === text ? null : curr)), 3500)
+  }
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      let url: string
+      try {
+        const uploaded = await storageService.uploadFile(file, 'avatars')
+        url = uploaded.url
+      } catch {
+        url = await readFileAsDataUrl(file)
+      }
+      await communicationService.updateProfile({ avatarUrl: url })
+      updateUser({ avatarUrl: url })
+      setLocalAvatar(url)
+      queryClient.invalidateQueries({ queryKey: ['contributor'] })
+      queryClient.invalidateQueries({ queryKey: ['contributors'] })
+      showNotice('ok', 'Profile photo updated.')
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not update profile photo.')
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setCoverMenuOpen(false)
+    setUploadingCover(true)
+    try {
+      let url: string
+      try {
+        const uploaded = await storageService.uploadFile(file, 'covers')
+        url = uploaded.url
+      } catch {
+        url = await readFileAsDataUrl(file)
+      }
+      await contributorService.updateCoverImage(url)
+      setLocalCover(url)
+      queryClient.invalidateQueries({ queryKey: ['contributor'] })
+      queryClient.invalidateQueries({ queryKey: ['contributors'] })
+      showNotice('ok', 'Cover photo updated.')
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not update cover photo.')
+    } finally {
+      setUploadingCover(false)
+    }
+  }
+
+  const handleSelectCoverValue = async (value: string) => {
+    setCoverMenuOpen(false)
+    setUploadingCover(true)
+    try {
+      await contributorService.updateCoverImage(value)
+      setLocalCover(value || null)
+      queryClient.invalidateQueries({ queryKey: ['contributor'] })
+      queryClient.invalidateQueries({ queryKey: ['contributors'] })
+      showNotice('ok', value ? 'Cover theme updated.' : 'Cover reset to default.')
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : 'Could not update cover.')
+    } finally {
+      setUploadingCover(false)
+    }
+  }
 
   return (
     <div className="pb-20">
-      {/* Faded Photographic Profile Hero bound seamlessly into #f8f7f3 */}
+      {/* User-chosen Profile Cover Hero bound seamlessly into #f8f7f3 */}
       <section className="relative overflow-hidden bg-[#f8f7f3]">
         <div className="relative mx-auto max-w-[1440px] text-white">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <img src={heroPhoto} alt={contributor.fullName} className="h-full w-full animate-kenburns object-cover opacity-45" />
-            <div className="absolute inset-0 bg-gradient-to-r from-forest-950/95 via-forest-950/80 to-forest-950/40" />
-            <div className="absolute inset-0 bg-gradient-to-b from-forest-950/55 via-transparent to-forest-950/75" />
+            {hasCustomCoverImage ? (
+              <>
+                <img
+                  src={activeCover}
+                  alt={`${contributor.fullName} cover`}
+                  className="h-full w-full object-cover opacity-55"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-forest-950/90 via-forest-950/70 to-forest-950/35" />
+                <div className="absolute inset-0 bg-gradient-to-b from-forest-950/45 via-transparent to-forest-950/70" />
+              </>
+            ) : (
+              <div className={`h-full w-full ${matchedPreset.className}`} />
+            )}
             <div
               className="absolute inset-x-0 bottom-0 h-16"
               style={{
@@ -70,21 +182,136 @@ export function ContributorProfilePage() {
           <div className="h-24 shrink-0 sm:h-28" />
 
           <div className="relative z-10 mx-auto max-w-[1260px] px-6 pb-14 pt-4 sm:px-10">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-              {contributor.avatarUrl ? (
-                <img
-                  src={contributor.avatarUrl}
-                  alt={contributor.fullName}
-                  className="h-28 w-24 shrink-0 rounded-[22px] border-2 border-lime/70 object-cover object-top shadow-lg"
+            {isOwnProfile && (
+              <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+                {mediaNotice && (
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      mediaNotice.kind === 'ok'
+                        ? 'bg-lime/20 text-lime'
+                        : 'bg-clay/25 text-white'
+                    }`}
+                  >
+                    {mediaNotice.text}
+                  </span>
+                )}
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleCoverUpload}
                 />
-              ) : (
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-[24px] bg-lime font-display text-3xl font-bold text-forest-950 shadow-lg">
-                  {contributor.fullName
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setCoverMenuOpen((prev) => !prev)}
+                    disabled={uploadingCover}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-forest-950/55 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-forest-950/80 disabled:opacity-60"
+                  >
+                    {uploadingCover ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <ImageIcon className="h-3.5 w-3.5 text-lime" />
+                    )}
+                    {activeCover ? 'Change cover' : 'Add cover photo'}
+                  </button>
+
+                  {coverMenuOpen && (
+                    <div className="absolute right-0 top-10 z-30 w-64 rounded-2xl border border-forest-900/15 bg-white p-3 text-forest-900 shadow-xl">
+                      <button
+                        type="button"
+                        onClick={() => coverInputRef.current?.click()}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl bg-forest-900 px-3 py-2 text-xs font-semibold text-lime transition hover:bg-forest-800"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload cover image
+                      </button>
+
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
+                          Background themes
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {COVER_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => handleSelectCoverValue(preset.id)}
+                              className={`flex cursor-pointer items-center gap-2 rounded-lg border p-1.5 text-left text-[11px] font-medium transition ${
+                                activeCover === preset.id
+                                  ? 'border-forest-900 bg-sand'
+                                  : 'border-forest-900/10 hover:bg-sand/60'
+                              }`}
+                            >
+                              <span className={`h-4 w-4 shrink-0 rounded-full ${preset.className}`} />
+                              <span className="truncate">{preset.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {activeCover && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCoverValue('')}
+                          className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-forest-900/10 py-1.5 text-[11px] font-medium text-forest-700 transition hover:bg-sand"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Reset to default
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+              <div className="relative shrink-0 self-start sm:self-auto">
+                {activeAvatar ? (
+                  <img
+                    src={activeAvatar}
+                    alt={contributor.fullName}
+                    className="h-28 w-24 shrink-0 rounded-[22px] border-2 border-lime/70 object-cover object-top shadow-lg"
+                  />
+                ) : (
+                  <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-[22px] border-2 border-lime/40 bg-lime font-display text-3xl font-bold text-forest-950 shadow-lg">
+                    {contributor.fullName
+                      .split(' ')
+                      .slice(0, 2)
+                      .map((n) => n[0])
+                      .join('')
+                      .toUpperCase()}
+                  </div>
+                )}
+
+                {isOwnProfile && (
+                  <>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={handleAvatarChange}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={uploadingAvatar}
+                      title={activeAvatar ? 'Change profile photo' : 'Add profile photo'}
+                      aria-label={activeAvatar ? 'Change profile photo' : 'Add profile photo'}
+                      className="absolute -bottom-2 -right-2 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-forest-950 bg-white text-forest-950 shadow-md transition hover:bg-lime disabled:opacity-60"
+                    >
+                      {uploadingAvatar ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </>
+                )}
+              </div>
 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-3">

@@ -279,12 +279,14 @@ export interface ContributorReview {
 
 export interface ContributorProfile {
   id: string
+  userId?: string
   fullName: string
   headline: string
   bio: string
   primaryField?: string
   offeredFields?: string[]
   avatarUrl?: string
+  coverImageUrl?: string
   country: string
   city: string
   availability: 'available' | 'limited' | 'unavailable'

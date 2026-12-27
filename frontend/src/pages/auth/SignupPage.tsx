@@ -29,6 +29,7 @@ import { matchWorkFields, type WorkFieldOption } from '@/data/workFields'
 import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
 import { cn } from '@/lib/utils'
 import { authService } from '@/services/authService'
+import { communicationService } from '@/services/communicationService'
 import { contributorService } from '@/services/contributorService'
 import { storageService } from '@/services/storageService'
 
@@ -49,7 +50,7 @@ export function SignupPage() {
   const location = useLocation()
   const redirectGoogleUser = (location.state as { googleUser?: GoogleAccountResult } | null)?.googleUser
   const initialRole = searchParams.get('role') === 'client' ? 'client' : 'contributor'
-  const { signup, loginWithGoogle, isAuthenticated } = useAuth()
+  const { signup, loginWithGoogle, isAuthenticated, user, updateUser } = useAuth()
   const navigate = useNavigate()
 
   const [step, setStep] = useState<1 | 2>(1)
@@ -70,7 +71,7 @@ export function SignupPage() {
   const [displayAs, setDisplayAs] = useState<'company' | 'personal'>('company')
 
   // Step 2: Photo + Multi-Work Picker + LinkedIn/GitHub + CV Upload
-  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(redirectGoogleUser?.avatarUrl)
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
 
@@ -168,7 +169,6 @@ export function SignupPage() {
       const user = await loginWithGoogle({
         email: googleUser.email,
         fullName: googleUser.fullName,
-        avatarUrl: googleUser.avatarUrl,
         accessToken: googleUser.accessToken,
         role: selectedRole,
       })
@@ -182,9 +182,6 @@ export function SignupPage() {
           country: user.country,
           city: user.city,
         })
-        if (googleUser.avatarUrl) {
-          setAvatarUrl(googleUser.avatarUrl)
-        }
         setStep(2)
       } else {
         navigate('/client/dashboard')
@@ -250,14 +247,36 @@ export function SignupPage() {
       if (linkedinUrl.trim()) socialLinks.linkedin = linkedinUrl.trim()
       if (githubUrl.trim()) socialLinks.github = githubUrl.trim()
 
-      const createdUser = await signup({
-        ...step1Data,
-        avatarUrl,
-        primaryField: offeredFields[0],
-        offeredFields,
-        skills: selectedSkills,
-        socialLinks,
-      })
+      let targetUserId: string
+      if (isAuthenticated && user) {
+        if (avatarUrl) {
+          await communicationService.updateProfile({ avatarUrl })
+          updateUser({ avatarUrl })
+        }
+        await contributorService.updateProfile({
+          headline: offeredFields.slice(0, 3).join(' · '),
+          bio: '',
+          primaryField: offeredFields[0],
+          offeredFields,
+          backgroundType: 'self_taught',
+          availability: 'available',
+          skills: selectedSkills,
+          qualifications: [],
+          socialLinks,
+          portfolio: [],
+        })
+        targetUserId = user.id
+      } else {
+        const createdUser = await signup({
+          ...step1Data,
+          avatarUrl,
+          primaryField: offeredFields[0],
+          offeredFields,
+          skills: selectedSkills,
+          socialLinks,
+        })
+        targetUserId = createdUser.id
+      }
 
       // Auto-fill portfolio, headline, bio, skills & resume from uploaded CV or LinkedIn summary
       if (pendingCvFile) {
@@ -280,7 +299,7 @@ export function SignupPage() {
         }
       }
 
-      navigate(`/contributors/${createdUser.id}`)
+      navigate(`/contributors/${targetUserId}`)
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Could not complete signup')
     } finally {
@@ -622,9 +641,9 @@ export function SignupPage() {
                 </span>
               </button>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-forest-900">Your Photo (Passport-style preferred)</p>
+                <p className="text-xs font-semibold text-forest-900">Your Profile Photo</p>
                 <p className="mt-0.5 text-[11px] text-forest-700/70">
-                  So clients see who they are working with.
+                  Upload your own photo (we never use your Google picture).
                 </p>
                 <button
                   type="button"
