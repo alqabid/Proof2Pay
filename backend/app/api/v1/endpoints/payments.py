@@ -1,13 +1,29 @@
+import uuid
+
+import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
+from app.models.admin import AuditLog
 from app.models.payment import Payment
 from app.models.project import ProjectEngagement
 from app.models.user import User
-from app.schemas.workflow import PaymentInitializeRequest, PaymentOut
+from app.schemas.workflow import (
+    PaymentInitializeRequest,
+    PaymentOut,
+    PlanCheckoutOut,
+    PlanCheckoutRequest,
+)
 from app.services.proof_of_work_service import PaymentService
+
+PLAN_CATALOG: dict[str, tuple[str, float]] = {
+    "job_boost": ("Featured Job / Vacancy Boost (7 days)", 5.0),
+    "business_pro": ("Business Pro Monthly Plan", 29.0),
+    "cohort_pack": ("Institutional Cohort Certificate Pack", 49.0),
+}
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
@@ -53,6 +69,60 @@ def _is_payment_participant(db: Session, payment: Payment, current_user: User) -
         .first()
     )
     return engagement is not None
+
+
+@router.post("/checkout-plan", response_model=PlanCheckoutOut, status_code=status.HTTP_201_CREATED)
+def checkout_monetization_plan(
+    payload: PlanCheckoutRequest,
+    current_user: User = Depends(require_roles("client", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Initialize Paystack checkout for a server-priced Boost, Business Pro, or Cohort Pack."""
+    plan_name, amount = PLAN_CATALOG[payload.plan_code]
+    settings = get_settings()
+    reference = f"p2p_{payload.plan_code}_{uuid.uuid4().hex[:12]}"
+    checkout_url: str | None = None
+
+    if settings.paystack_secret_key:
+        try:
+            resp = httpx.post(
+                "https://api.paystack.co/transaction/initialize",
+                headers={"Authorization": f"Bearer {settings.paystack_secret_key}"},
+                json={
+                    "email": current_user.email,
+                    "amount": int(round(amount * 100)),
+                    "currency": payload.currency.upper(),
+                    "reference": reference,
+                    "metadata": {"plan_code": payload.plan_code, "user_id": current_user.id},
+                },
+                timeout=10.0,
+            )
+            if resp.status_code == 200:
+                data = resp.json().get("data", {})
+                checkout_url = data.get("authorization_url")
+                reference = data.get("reference") or reference
+        except httpx.HTTPError:
+            pass
+
+    db.add(
+        AuditLog(
+            actor_id=current_user.id,
+            action="billing.plan_checkout_initialized",
+            resource_type="plan",
+            resource_id=payload.plan_code,
+            details={"amount": amount, "currency": payload.currency, "reference": reference},
+        )
+    )
+    db.commit()
+    return PlanCheckoutOut(
+        plan_code=payload.plan_code,
+        plan_name=plan_name,
+        amount=amount,
+        currency=payload.currency,
+        reference=reference,
+        checkout_url=checkout_url,
+        status="initialized",
+    )
 
 
 @router.get("/{payment_id}", response_model=PaymentOut)

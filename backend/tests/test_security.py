@@ -145,3 +145,24 @@ def test_workspace_idor_blocks_unrelated_user(client):
     assert ws_res.status_code == 403
 
 
+def test_plan_checkout_enforces_server_pricing_and_role(client):
+    client_headers = _register_and_login(client, f"bill_client_{uuid4().hex[:8]}@example.com", role="client")
+    talent_headers = _register_and_login(client, f"bill_talent_{uuid4().hex[:8]}@example.com", role="contributor")
+
+    ok = client.post(
+        "/api/v1/payments/checkout-plan",
+        headers=client_headers,
+        json={"plan_code": "business_pro", "currency": "USD", "idempotency_key": f"plan_{uuid4().hex}"},
+    )
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["amount"] == 29.0
+
+    forbidden = client.post(
+        "/api/v1/payments/checkout-plan",
+        headers=talent_headers,
+        json={"plan_code": "job_boost", "currency": "USD", "idempotency_key": f"plan_{uuid4().hex}"},
+    )
+    assert forbidden.status_code == 403
+
+
+

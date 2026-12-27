@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
 class MilestoneCreateRequest(BaseModel):
@@ -65,6 +65,22 @@ class PaymentInitializeRequest(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128)
 
 
+class PlanCheckoutRequest(BaseModel):
+    plan_code: Literal["job_boost", "business_pro", "cohort_pack"]
+    currency: Literal["USD", "GHS", "NGN", "KES", "ZAR"] = "USD"
+    idempotency_key: str = Field(min_length=8, max_length=128)
+
+
+class PlanCheckoutOut(BaseModel):
+    plan_code: str
+    plan_name: str
+    amount: float
+    currency: str
+    reference: str
+    checkout_url: str | None = None
+    status: str
+
+
 class PaymentOut(BaseModel):
     id: str
     project_id: str
@@ -76,5 +92,15 @@ class PaymentOut(BaseModel):
     payout_channel: str | None = None
     checkout_url: str | None = None
     provider_reference: str | None = None
+
+    @computed_field
+    @property
+    def platform_fee(self) -> float:
+        return round(float(self.amount) * 0.05, 2)
+
+    @computed_field
+    @property
+    def net_payout(self) -> float:
+        return round(float(self.amount) - self.platform_fee, 2)
 
     model_config = {"from_attributes": True}

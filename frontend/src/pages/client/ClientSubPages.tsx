@@ -157,13 +157,41 @@ export function ClientPaymentsPage() {
     }
   }
 
+  const handlePlanCheckout = async (planCode: 'job_boost' | 'business_pro') => {
+    setFunding(true)
+    setPayNotice(null)
+    try {
+      const { data } = await apiClient.post<{
+        plan_name: string
+        amount: number
+        currency: string
+        reference: string
+        checkout_url?: string | null
+      }>('/payments/checkout-plan', {
+        plan_code: planCode,
+        currency: 'USD',
+        idempotency_key: `p2p-${planCode}-${Date.now()}`,
+      })
+      if (data.checkout_url) {
+        window.open(data.checkout_url, '_blank', 'noopener,noreferrer')
+        setPayNotice(`Paystack checkout opened for ${data.plan_name} (Ref: ${data.reference}).`)
+      } else {
+        setPayNotice(`${data.plan_name} checkout initialized ($${data.amount} ${data.currency}, Ref: ${data.reference}).`)
+      }
+    } catch (err) {
+      setPayNotice(err instanceof Error ? err.message : 'Could not initialize plan checkout.')
+    } finally {
+      setFunding(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900">Payments &amp; Escrow</h1>
           <p className="text-sm text-slate-500">
-            Funds are held safely via Paystack and released only when you approve deliverables.
+            Funds are held safely via Paystack (5% platform escrow fee) and released only when you approve deliverables.
           </p>
         </div>
         <Button onClick={handleFundEscrow} disabled={funding}>
@@ -175,6 +203,48 @@ export function ClientPaymentsPage() {
           {payNotice}
         </div>
       )}
+
+      {/* Monetization Plans: Featured Boost & Business Pro */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
+                7-Day Visibility Add-On
+              </p>
+              <h2 className="font-display text-base font-bold text-forest-950">
+                Featured Job / Vacancy Boost · $5
+              </h2>
+              <p className="mt-1 text-xs text-forest-700/75">
+                Pin your open brief or vacancy at the top of discovery lists to attract top talent faster.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" disabled={funding} onClick={() => handlePlanCheckout('job_boost')}>
+              Boost for $5
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="border-forest-900/15 bg-forest-900 text-white">
+          <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-lime">
+                Business Pro SaaS
+              </p>
+              <h2 className="font-display text-base font-bold text-white">
+                Unlimited Vacancies &amp; AI Ranking · $29/mo
+              </h2>
+              <p className="mt-1 text-xs text-white/75">
+                Post unlimited company vacancies, rank applicants by Proof of Work, and manage team hiring.
+              </p>
+            </div>
+            <Button size="sm" disabled={funding} onClick={() => handlePlanCheckout('business_pro')}>
+              Upgrade $29/mo
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
       {isLoading ? (
         <LoadingState />
       ) : !payments?.length ? (
@@ -184,36 +254,43 @@ export function ClientPaymentsPage() {
         />
       ) : (
         <div className="space-y-3">
-          {payments.map((pay) => (
-            <Card key={pay.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-                <div>
-                  <p className="font-semibold text-slate-900">{pay.projectTitle}</p>
-                  <p className="text-xs text-slate-500">
-                    Contributor: {pay.counterparty} • {formatDate(pay.date)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-display text-base font-bold text-slate-900">
-                    {formatCurrency(pay.amount, pay.currency)}
-                  </span>
-                  <StatusBadge status={pay.status} />
-                  {pay.status !== 'released' && !pay.id.startsWith('pay-') && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={async () => {
-                        await apiClient.post(`/payments/${pay.id}/release?payout_channel=momo`)
-                        await queryClient.invalidateQueries({ queryKey: ['payments'] })
-                      }}
-                    >
-                      Release Payout
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {payments.map((pay) => {
+            const fee = Math.round(pay.amount * 0.05 * 100) / 100
+            const net = Math.round((pay.amount - fee) * 100) / 100
+            return (
+              <Card key={pay.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+                  <div>
+                    <p className="font-semibold text-slate-900">{pay.projectTitle}</p>
+                    <p className="text-xs text-slate-500">
+                      Contributor: {pay.counterparty} · {formatDate(pay.date)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-forest-700/75">
+                      5% Escrow Fee: {formatCurrency(fee, pay.currency)} · Net to Talent: {formatCurrency(net, pay.currency)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-display text-base font-bold text-slate-900">
+                      {formatCurrency(pay.amount, pay.currency)}
+                    </span>
+                    <StatusBadge status={pay.status} />
+                    {pay.status !== 'released' && !pay.id.startsWith('pay-') && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          await apiClient.post(`/payments/${pay.id}/release?payout_channel=momo`)
+                          await queryClient.invalidateQueries({ queryKey: ['payments'] })
+                        }}
+                      >
+                        Release Payout
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>

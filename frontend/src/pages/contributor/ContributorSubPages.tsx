@@ -69,28 +69,40 @@ export function ContributorEarningsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900">Earnings</h1>
-        <p className="text-sm text-slate-500">Milestone payouts and active escrow</p>
+        <p className="text-sm text-slate-500">
+          Milestone payouts and active escrow (95% net payout to Mobile Money or bank; 5% Proof2Pay escrow protection fee)
+        </p>
       </div>
       {isLoading ? (
         <LoadingState />
       ) : (
         <div className="space-y-3">
-          {payments?.map((p) => (
-            <Card key={p.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-                <div>
-                  <p className="font-semibold text-slate-900">{p.projectTitle}</p>
-                  <p className="text-xs text-slate-500">{formatDate(p.date)}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-display text-base font-bold text-slate-900">
-                    {formatCurrency(p.amount, p.currency)}
-                  </span>
-                  <StatusBadge status={p.status} />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {payments?.map((p) => {
+            const fee = Math.round(p.amount * 0.05 * 100) / 100
+            const net = Math.round((p.amount - fee) * 100) / 100
+            return (
+              <Card key={p.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+                  <div>
+                    <p className="font-semibold text-slate-900">{p.projectTitle}</p>
+                    <p className="text-xs text-slate-500">{formatDate(p.date)}</p>
+                    <p className="mt-1 text-[11px] text-forest-700/75">
+                      Gross: {formatCurrency(p.amount, p.currency)} · 5% Fee: {formatCurrency(fee, p.currency)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <span className="block font-display text-base font-bold text-slate-900">
+                        {formatCurrency(net, p.currency)}
+                      </span>
+                      <span className="text-[10px] text-forest-700/70">Net payout</span>
+                    </div>
+                    <StatusBadge status={p.status} />
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
