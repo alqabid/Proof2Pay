@@ -410,6 +410,29 @@ def get_project_workspace(
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 
+    is_authorized = current_user.role_name == "admin" or project.client_id == current_user.id
+    if not is_authorized:
+        engagement = (
+            db.query(ProjectEngagement)
+            .filter(
+                ProjectEngagement.project_id == project_id,
+                (ProjectEngagement.client_id == current_user.id)
+                | (ProjectEngagement.contributor_id == current_user.id),
+            )
+            .first()
+        )
+        has_app = (
+            db.query(ProjectApplication)
+            .filter(
+                ProjectApplication.project_id == project_id,
+                ProjectApplication.contributor_id == current_user.id,
+            )
+            .first()
+        )
+        is_authorized = bool(engagement or has_app)
+    if not is_authorized:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view this workspace")
+
     milestones = (
         db.query(ProjectMilestone)
         .filter(ProjectMilestone.project_id == project_id)

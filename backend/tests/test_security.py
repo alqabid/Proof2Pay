@@ -120,3 +120,28 @@ def test_storage_upload_rejects_spoofed_magic_bytes(client):
     )
     assert res.status_code == 400
 
+
+def test_workspace_idor_blocks_unrelated_user(client):
+    owner_headers = _register_and_login(client, f"ws_owner_{uuid4().hex[:8]}@example.com", role="client")
+    attacker_headers = _register_and_login(client, f"ws_attacker_{uuid4().hex[:8]}@example.com", role="client")
+
+    proj_res = client.post(
+        "/api/v1/projects",
+        headers=owner_headers,
+        json={
+            "title": "Confidential Fintech Build",
+            "overview": "Private project scope and payment details.",
+            "category": "Technology & Software",
+            "required_skills": ["Python"],
+            "budget_min": 500,
+            "budget_max": 900,
+            "duration_weeks": 4,
+        },
+    )
+    assert proj_res.status_code in (200, 201), proj_res.text
+    project_id = proj_res.json()["id"]
+
+    ws_res = client.get(f"/api/v1/projects/{project_id}/workspace", headers=attacker_headers)
+    assert ws_res.status_code == 403
+
+

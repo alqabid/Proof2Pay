@@ -57,10 +57,22 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 self._hits.pop(ip, None)
             self._last_prune = now
 
-        is_sensitive_auth = request.url.path.startswith("/api/v1/auth/") and request.method == "POST"
-        bucket_key = f"auth:{client_ip}" if is_sensitive_auth else client_ip
+        path = request.url.path
+        is_post = request.method == "POST"
+        if is_post and path.startswith("/api/v1/auth/"):
+            bucket_key = f"auth:{client_ip}"
+            limit = 20
+        elif is_post and path.startswith("/api/v1/ai/"):
+            bucket_key = f"ai:{client_ip}"
+            limit = 30
+        elif is_post and path.startswith("/api/v1/storage/"):
+            bucket_key = f"upload:{client_ip}"
+            limit = 30
+        else:
+            bucket_key = client_ip
+            limit = self.max_requests
+
         recent = [ts for ts in self._hits[bucket_key] if ts > window_start]
-        limit = 20 if is_sensitive_auth else self.max_requests
         if len(recent) >= limit:
             return JSONResponse(
                 status_code=429,
