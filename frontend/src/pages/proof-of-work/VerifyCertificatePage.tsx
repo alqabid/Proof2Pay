@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Award, CheckCircle2, Search, ShieldCheck } from 'lucide-react'
+import { Award, Check, CheckCircle2, Copy, Search, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -29,6 +29,7 @@ export function VerifyCertificatePage() {
   const [cert, setCert] = useState<VerifiedCertificate | null>(null)
   const [loading, setLoading] = useState(false)
   const [notFound, setNotFound] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
 
   useEffect(() => {
     const code = (certificateNumber ?? '').trim()
@@ -203,9 +204,24 @@ export function VerifyCertificatePage() {
             )}
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-forest-100 pt-5">
-              <Link to={`/contributors/${cert.contributor_id}`}>
-                <Button variant="outline">View Talent Profile</Button>
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/contributors/${cert.contributor_id}`}>
+                  <Button variant="outline">View Talent Profile</Button>
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const url = `${window.location.origin}/verify/${encodeURIComponent(cert.certificate_number)}`
+                    navigator.clipboard?.writeText(url)
+                    setCopiedLink(true)
+                    window.setTimeout(() => setCopiedLink(false), 2000)
+                  }}
+                >
+                  {copiedLink ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {copiedLink ? 'Verification Link Copied' : 'Copy Verification Link'}
+                </Button>
+              </div>
               <Link to="/proof-of-work">
                 <Button variant="ghost">Browse Proof of Work Registry</Button>
               </Link>

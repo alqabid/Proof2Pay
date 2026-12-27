@@ -942,6 +942,19 @@ export function HiringPage() {
                         Message
                       </Button>
                     </Link>
+                    {app.applicantPhone && (
+                      <a
+                        href={`https://wa.me/${app.applicantPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                          `Hi ${app.applicantName}, update from Proof2Pay Africa regarding your application for "${reviewingVacancy?.title || 'our role'}" (status: ${app.status}).`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Button size="sm" variant="outline">
+                          Notify on WhatsApp
+                        </Button>
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}

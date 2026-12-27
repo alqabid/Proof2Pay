@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { Award, Check, CheckCircle2, Copy, Printer, ShieldCheck } from 'lucide-react'
+import { Award, Check, CheckCircle2, Copy, Printer, Share2, ShieldCheck } from 'lucide-react'
 import logoLime from '@/assets/logo-lime.png'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,13 +23,17 @@ export function Proof2PayCertificateModal({
 
   if (!certificate) return null
 
+  const verifyUrl = `https://proof2pay.vercel.app/verify/${encodeURIComponent(certificate.certificateNumber)}`
+
   const handleCopy = () => {
-    navigator.clipboard?.writeText(
-      `Proof2Pay Verified Certificate ${certificate.certificateNumber}, ${certificate.recipientName} (${certificate.projectTitle})`
-    )
+    navigator.clipboard?.writeText(verifyUrl)
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2000)
   }
+
+  const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(
+    `Verified Proof of Work on Proof2Pay Africa: ${certificate.recipientName} delivered "${certificate.projectTitle}" for ${certificate.clientOrOrganisation}. Verify here: ${verifyUrl}`
+  )}`
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -121,10 +125,16 @@ export function Proof2PayCertificateModal({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 print:hidden">
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
                 <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copied' : 'Copy ID'}
+                  {copied ? 'Link Copied' : 'Copy Verify Link'}
+                </Button>
+                <Button type="button" variant="outline" size="sm" asChild>
+                  <a href={whatsappShareUrl} target="_blank" rel="noreferrer">
+                    <Share2 className="h-3.5 w-3.5" />
+                    Share on WhatsApp
+                  </a>
                 </Button>
                 <Button type="button" size="sm" onClick={() => window.print()}>
                   <Printer className="h-3.5 w-3.5" />
