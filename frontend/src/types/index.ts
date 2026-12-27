@@ -120,7 +120,7 @@ export interface AIChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
-  intent?: 'greeting' | 'discovery' | 'platform_help' | 'off_topic' | 'project_brief' | 'refinement'
+  intent?: 'greeting' | 'discovery' | 'platform_help' | 'business_advice' | 'off_topic' | 'project_brief' | 'refinement'
   suggestedReplies?: string[]
   hasBriefUpdate?: boolean
   createdAt: string
@@ -128,9 +128,10 @@ export interface AIChatMessage {
 
 export interface AIChatResponse {
   reply: string
-  intent: 'greeting' | 'discovery' | 'platform_help' | 'off_topic' | 'project_brief' | 'refinement'
+  intent: 'greeting' | 'discovery' | 'platform_help' | 'business_advice' | 'off_topic' | 'project_brief' | 'refinement'
   suggestedReplies: string[]
   brief?: AIProjectAnalysisResponse | null
+  aiProvider?: string
 }
 
 // --- Projects & Opportunity Marketplace (Module F & H) ---

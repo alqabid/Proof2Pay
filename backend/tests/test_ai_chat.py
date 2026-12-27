@@ -20,15 +20,60 @@ def test_ai_chat_answers_platform_question(client):
     assert "\u2014" not in data["reply"]
 
 
-def test_ai_chat_handles_off_topic_and_steers_to_business(client):
+def test_ai_chat_scopes_campaign_flyer_proportionally(client):
     res = client.post(
         "/api/v1/ai/chat",
-        json={"message": "tell me a joke"},
+        json={"message": "I want a campaign flyer", "country": "Ghana", "currency": "USD"},
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "project_brief"
+    assert data["brief"] is not None
+    tracks = data["brief"]["project_tracks"]
+    assert len(tracks) == 1
+    assert "flyer" in tracks[0]["title"].lower()
+    assert "rebrand" not in tracks[0]["title"].lower()
+    assert tracks[0]["budget_max"] <= 120
+    assert tracks[0]["duration_weeks"] == 1
+    assert "\u2014" not in data["reply"]
+
+
+def test_ai_chat_understands_non_tech_translation_work(client):
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "I need someone to translate a 10-page French business proposal into English"},
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "project_brief"
+    assert data["brief"] is not None
+    categories = [t["category"] for t in data["brief"]["project_tracks"]]
+    assert "Writing & Communication" in categories
+
+
+def test_ai_chat_answers_business_advice_without_forcing_brief(client):
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "What should I put on a good campaign flyer?"},
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "business_advice"
+    assert data["brief"] is None
+    assert "headline" in data["reply"].lower()
+    assert "\u2014" not in data["reply"]
+
+
+def test_ai_chat_handles_off_topic_with_clear_boundary(client):
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "Who won the football match last night?"},
     )
     assert res.status_code == 200, res.text
     data = res.json()
     assert data["intent"] == "off_topic"
     assert data["brief"] is None
+    assert "work" in data["reply"].lower() or "business" in data["reply"].lower()
     assert "\u2014" not in data["reply"]
 
 

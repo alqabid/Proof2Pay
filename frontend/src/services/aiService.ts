@@ -142,109 +142,201 @@ function buildLocalFallbackAnalysis(payload: BusinessAnalysisRequest): AIProject
     subject = 'your logistics operation'
   }
 
-  const isRebrand = /rebrand|brand|logo|identity|signage|packaging|flyer|poster|design/.test(lower)
-  const isWeb = /website|web|online store|ecommerce|e-commerce|portal/.test(lower)
-  const isApp = /app|software|pos|inventory|system|booking|dashboard/.test(lower)
+  const isFlyer = /flyer|handbill|poster|banner|brochure|leaflet|invitation|billboard/.test(lower)
+  const isRebrand = /rebrand|brand identity|brand refresh|signage|packaging|better branding|branding/.test(lower)
+  const isLogoOnly = /\blogo\b/.test(lower) && !isRebrand
+  const isTranslation = /translat|transcrib|subtitle/.test(lower)
+  const isVideo = /video|reel|animation|motion graphic|voiceover|podcast/.test(lower)
+  const isWeb = /website|web|online store|ecommerce|e-commerce|portal|landing page/.test(lower)
+  const isApp = /app|software|pos|inventory|system|booking|dashboard|bot|automate/.test(lower)
   const isMarketing = /marketing|social|instagram|tiktok|facebook|ads|customers/.test(lower)
 
   const services: string[] = []
   const skills: string[] = []
   const deliverables: string[] = []
+  let minBudget = 250
+  let maxBudget = 600
+  let minWeeks = 2
+  let maxWeeks = 4
+  let projectTitle = `${businessType} Project Brief`
+  let projectOverview = ''
+  let category: 'Graphic Design & Creative' | 'Technology & Software' | 'Digital Marketing' | 'Writing & Communication' | 'Business & Professional' = 'Business & Professional'
 
-  if (isRebrand) {
-    services.push('Brand Identity Design')
-    skills.push('Brand Identity', 'Logo Design', 'Graphic Design')
-    deliverables.push('Logo suite, color palette & brand guidelines')
-    if (businessType === 'Fuel & Energy Retail') {
-      services.push('Signage & Environmental Graphics')
-      skills.push('Signage & Print Design', 'Uniform & Collateral Mockups')
-      deliverables.push('Forecourt canopy, pump & roadside signage mockups', 'Staff uniform & station collateral templates')
+  if (isFlyer && !isWeb && !isApp && !isRebrand) {
+    services.push('Campaign Flyer Design', 'Print & Social Media Size Adaptations')
+    skills.push('Graphic Design', 'Flyer Design', 'Adobe Photoshop', 'Canva', 'Typography')
+    deliverables.push(
+      'High-resolution flyer (JPG/PNG) ready for WhatsApp & social media',
+      'Print-ready CMYK PDF (300 DPI)',
+      'Editable source file + 2 revision rounds',
+    )
+    minBudget = 25
+    maxBudget = 80
+    minWeeks = 1
+    maxWeeks = 1
+    projectTitle = /campaign/.test(lower) ? 'Campaign Flyer Design' : 'Promotional Flyer & Poster Design'
+    projectOverview = 'Design a crisp, high-impact flyer tailored to your target audience with print-ready and social-media formats.'
+    category = 'Graphic Design & Creative'
+  } else if (isLogoOnly && !isWeb && !isApp) {
+    services.push('Logo Design')
+    skills.push('Logo Design', 'Adobe Illustrator', 'Vector Graphics')
+    deliverables.push('2 to 3 initial concepts', 'Final SVG, PNG, and PDF logo files', 'Light & dark versions')
+    minBudget = 40
+    maxBudget = 120
+    minWeeks = 1
+    maxWeeks = 1
+    projectTitle = 'Logo Design & File Kit'
+    projectOverview = 'Design a clean, versatile logo that works clearly on social media profiles, websites, and print.'
+    category = 'Graphic Design & Creative'
+  } else if (isTranslation && !isWeb && !isApp) {
+    services.push('Translation & Transcription')
+    skills.push('Translation', 'Proofreading', 'Localization')
+    deliverables.push('Translated editable document', 'Proofread quality check')
+    minBudget = 30
+    maxBudget = 110
+    minWeeks = 1
+    maxWeeks = 1
+    projectTitle = 'Translation & Transcription Project'
+    projectOverview = 'Deliver accurate, natural translation that preserves tone and terminology.'
+    category = 'Writing & Communication'
+  } else if (isVideo && !isWeb && !isApp) {
+    services.push('Video Editing & Reels')
+    skills.push('Video Editing', 'Motion Graphics', 'Captions')
+    deliverables.push('Final edited HD/4K MP4 export', 'Vertical & landscape versions as needed')
+    minBudget = 50
+    maxBudget = 180
+    minWeeks = 1
+    maxWeeks = 1
+    projectTitle = 'Video Editing & Motion Content'
+    projectOverview = 'Cut, pace, caption, and polish engaging video content ready for social media or ads.'
+    category = 'Graphic Design & Creative'
+  } else {
+    if (isRebrand) {
+      services.push('Brand Identity Design')
+      skills.push('Brand Identity', 'Logo Design', 'Graphic Design')
+      deliverables.push('Logo suite, color palette & brand guidelines')
+      if (businessType === 'Fuel & Energy Retail') {
+        services.push('Signage & Environmental Graphics')
+        skills.push('Signage & Print Design', 'Uniform & Collateral Mockups')
+        deliverables.push('Forecourt canopy, pump & roadside signage mockups')
+      } else {
+        deliverables.push('Signage, packaging & social media brand kit')
+      }
+      category = 'Graphic Design & Creative'
+    }
+    if (isWeb) {
+      services.push('Website Development')
+      skills.push('React', 'Responsive Web Design', 'UI/UX Design')
+      deliverables.push('Mobile-first responsive website with inquiry / WhatsApp flow')
+      category = 'Technology & Software'
+    }
+    if (isApp) {
+      services.push('Web & Software Development')
+      skills.push('Full-Stack Development', 'Database Design', 'API Integration')
+      deliverables.push('Custom operational dashboard & staff walkthrough')
+      category = 'Technology & Software'
+    }
+    if (isMarketing) {
+      services.push('Social Media & Digital Marketing')
+      skills.push('Digital Marketing', 'Copywriting', 'Social Media Strategy')
+      deliverables.push('30-day promotional campaign & ad creatives')
+      if (services.length === 1) category = 'Digital Marketing'
+    }
+    if (!services.length) {
+      services.push('Custom Specialist Work')
+      skills.push('Project Execution', 'Communication', 'Domain Expertise')
+      deliverables.push('Completed deliverable matching your brief', '1 round of review & handover')
+      minBudget = 60
+      maxBudget = 180
+      minWeeks = 1
+      maxWeeks = 2
+      projectTitle = raw.slice(0, 56).replace(/[.,!?]+$/, '')
     } else {
-      deliverables.push('Signage, packaging & social media brand kit')
+      projectTitle =
+        isRebrand && businessType === 'Fuel & Energy Retail'
+          ? 'Gas Station Rebrand, Signage & Visual Identity'
+          : isRebrand
+            ? `${businessType} Rebrand & Visual Identity Refresh`
+            : isWeb
+              ? `${businessType} Website & Digital Launch`
+              : `${businessType} Project Brief`
     }
   }
-  if (isWeb) {
-    services.push('Website Development')
-    skills.push('React', 'Responsive Web Design', 'UI/UX Design')
-    deliverables.push('Mobile-first responsive website with inquiry / WhatsApp flow')
-  }
-  if (isApp) {
-    services.push('Web & Software Development')
-    skills.push('Full-Stack Development', 'Database Design', 'API Integration')
-    deliverables.push('Custom operational dashboard & staff walkthrough')
-  }
-  if (isMarketing) {
-    services.push('Social Media & Digital Marketing')
-    skills.push('Digital Marketing', 'Copywriting', 'Social Media Strategy')
-    deliverables.push('30-day promotional campaign & ad creatives')
-  }
-  if (!services.length) {
-    services.push('Brand Identity & Strategy', 'Website & Digital Presence')
-    skills.push('Graphic Design', 'Web Development', 'Digital Marketing')
-    deliverables.push(`Tailored project deliverables for ${subject}`, 'Launch-ready digital assets')
-  }
-
-  const projectTitle =
-    isRebrand && businessType === 'Fuel & Energy Retail'
-      ? 'Gas Station Rebrand, Signage & Visual Identity'
-      : isRebrand
-        ? `${businessType} Rebrand & Visual Identity Refresh`
-        : isWeb
-          ? `${businessType} Website & Digital Launch`
-          : `${businessType} Project Brief`
 
   const milestones = deliverables.slice(0, 3).map((d, idx) => ({
     id: `ms-local-${idx + 1}`,
     title: `Milestone ${idx + 1}: ${d.split(' ').slice(0, 4).join(' ')}`,
     description: d,
     deliverables: [d],
-    estimatedDays: 7,
+    estimatedDays: maxWeeks === 1 ? 2 : 7,
   }))
 
   const serviceListStr = services.slice(0, 3).map((s) => s.toLowerCase()).join(', ')
   const identifiedProblem =
-    isRebrand && businessType === 'Fuel & Energy Retail'
-      ? 'Outdated station branding and forecourt visuals reduce roadside visibility and weaken customer trust.'
-      : isRebrand
-        ? `Current visual identity for ${subject} lacks consistency and strong market differentiation.`
-        : isWeb || isApp
-          ? `Manual customer handling and limited digital infrastructure slow down growth for ${subject}.`
-          : `Inconsistent outreach and operational bottlenecks limit customer growth for ${subject}.`
+    maxWeeks === 1
+      ? `Need a reliable specialist to deliver ${projectTitle.toLowerCase()} cleanly and on time.`
+      : isRebrand && businessType === 'Fuel & Energy Retail'
+        ? 'Outdated station branding and forecourt visuals reduce roadside visibility and weaken customer trust.'
+        : isRebrand
+          ? `Current visual identity for ${subject} lacks consistency and strong market differentiation.`
+          : isWeb || isApp
+            ? `Manual customer handling and limited digital infrastructure slow down growth for ${subject}.`
+            : `Inconsistent outreach and operational bottlenecks limit growth for ${subject}.`
 
-  const projectOverview =
-    isRebrand && businessType === 'Fuel & Energy Retail'
-      ? `Comprehensive ${businessType.toLowerCase()} rebranding engagement covering ${serviceListStr}. Built to replace dated visuals with a high-visibility brand system ready for canopy signage, fuel pumps, staff uniforms, and digital channels.`
-      : isRebrand
-        ? `End-to-end ${businessType.toLowerCase()} brand refresh focused on ${serviceListStr}, giving the business a cohesive, professional identity across print, signage, and digital touchpoints.`
-        : `Structured ${businessType.toLowerCase()} engagement delivering ${serviceListStr}, scoped around clear commercial milestones and measurable business impact.`
+  if (!projectOverview) {
+    projectOverview =
+      isRebrand && businessType === 'Fuel & Energy Retail'
+        ? `Comprehensive ${businessType.toLowerCase()} rebranding engagement covering ${serviceListStr}.`
+        : `Structured ${businessType.toLowerCase()} engagement delivering ${serviceListStr}, scoped around clear milestones.`
+  }
 
   return {
     analysisId: `ai-${Date.now()}`,
     originalRequest: raw,
     businessType,
     identifiedProblem,
-    primaryObjective: `Strengthen market positioning and customer conversion for ${subject}.`,
+    primaryObjective: `Deliver a clear, high-quality outcome for ${projectTitle.toLowerCase()}.`,
     projectTitle,
     projectOverview,
     recommendedServices: services,
     requiredSkills: Array.from(new Set(skills)),
     deliverables,
     suggestedMilestones: milestones,
-    estimatedDuration: { minimumWeeks: 2, maximumWeeks: 4 },
+    estimatedDuration: { minimumWeeks: minWeeks, maximumWeeks: maxWeeks },
     budgetEstimate: {
-      minimum: 250,
-      maximum: 650,
+      minimum: minBudget,
+      maximum: maxBudget,
       currency: payload.currency || 'USD',
       confidence: 'medium',
       isIndicative: true,
       factors: ['Indicative range based on selected scope, adjust any digit freely.'],
     },
     requiresClarification: true,
-    clarificationQuestions: [
-      'Do you have existing brand colors or a logo to update, or are we starting fresh?',
-      'What is your ideal timeline to launch?',
-    ],
+    clarificationQuestions: isFlyer
+      ? [
+          'What exact text, date, venue, or call-to-action should appear on the flyer?',
+          'Will you share it mostly on WhatsApp/social media, print it, or both?',
+        ]
+      : [
+          'What exact outcome or final files do you expect at delivery?',
+          'What is your ideal timeline to launch?',
+        ],
     assumptions: ['You can edit any service, skill, deliverable, or budget before publishing.'],
+    projectTracks: [
+      {
+        trackId: 'track-1',
+        category,
+        title: projectTitle,
+        overview: projectOverview,
+        services,
+        requiredSkills: Array.from(new Set(skills)),
+        deliverables,
+        budgetMin: minBudget,
+        budgetMax: maxBudget,
+        durationWeeks: maxWeeks,
+        whySeparate: 'Focused scope so the right specialist can deliver cleanly.',
+      },
+    ],
   }
 }
 
@@ -288,17 +380,18 @@ function buildLocalChatFallback(payload: {
     }
   }
 
-  if (/joke|weather|football|soccer|movie|music|song|bored|who are you/.test(low) && !/business|website|logo|brand|app|marketing|sales|shop|store/.test(low)) {
+  if (/joke|weather|football|soccer|movie|music|song|bored|who are you|won the/.test(low) && !/flyer|poster|video|design|write|business|website|logo|brand|app|marketing|sales|shop|store|hire/.test(low)) {
     return {
       reply:
-        'I wish I could chat all day about that, though my main strength is helping you plan and launch real business work. Tell me what you are building, fixing, or trying to grow, and I will break it down into clear, ready-to-post jobs.',
+        "Oh, that sounds fun, though I can't go further with that one here. Since I'm built as Proof2Pay's work and business assistant, my focus is strictly helping you plan jobs, hire the right specialists, or grow a business. Whenever you have a task or business need in mind, come back with it and I will help you structure it!",
       intent: 'off_topic',
       suggestedReplies: [
-        "Let's plan a project for my business",
-        'I have an idea I want to launch',
+        'Plan a quick task (flyer, video, writing)',
+        'Help me plan a business project',
         'Ask me questions to figure out what I need',
       ],
       brief: null,
+      aiProvider: 'local_fallback',
     }
   }
 
@@ -329,10 +422,30 @@ function buildLocalChatFallback(payload: {
     }
   }
 
-  const hasBusinessSignal =
-    /business|company|shop|store|brand|logo|flyer|website|web|app|software|inventory|stock|tracker|marketing|social|instagram|tiktok|ads|customer|sales|booking|order|delivery|logistics|video|photo|rebrand|design|bookkeeping|launch|grow|modernize|automate|offline|online|build|create|hire|sell|service|product|startup|venture|signage|packaging|system/.test(low)
+  const hasWorkSignal =
+    /flyer|poster|handbill|banner|brochure|logo|brand|rebrand|signage|packaging|pitch deck|slides|ui\/ux|figma|3d|cad|render|video|reel|animation|voiceover|podcast|photo|shoot|business plan|proposal|copywrit|article|blog|cv|resume|translat|transcrib|subtitles|landing page|website|web|online store|ecommerce|bug|fix|seo|app|software|pos|inventory|dashboard|bot|automate|social|instagram|tiktok|facebook|ads|marketing|promote|customer|sales|bookkeep|account|excel|data|virtual assist|business|company|shop|store|launch|grow|modernize|offline|online|build|create|hire|sell|service|product|startup|venture|campaign/.test(low)
 
-  if (hasBusinessSignal || msg.length >= 20) {
+  const isAdvice =
+    /^(what should|what goes|what do i put|how do i|how much|tips for|best way to|what makes a good|should i|do i need)/.test(low) &&
+    !/i need |i want |need someone|hire |build me|make me|design me/.test(low)
+
+  if (hasWorkSignal && isAdvice) {
+    return {
+      reply: /flyer|poster|banner/.test(low)
+        ? 'A strong campaign flyer stays focused and easy to scan in 3 seconds: bold headline, one focal visual, key details (date, venue, or core benefit), one clear call to action (WhatsApp, phone, QR, or link), and clean colors with breathing room. Tell me what it promotes and I can scope a focused job brief for you.'
+        : 'For best results, keep one clear deliverable per specialist with exact files, timeline, and budget. Tell me your exact goal and I can recommend the smartest approach or turn it into a job brief.',
+      intent: 'business_advice',
+      suggestedReplies: [
+        'Turn this into a job brief',
+        'I need a campaign flyer',
+        'How does Paystack escrow work?',
+      ],
+      brief: null,
+      aiProvider: 'local_fallback',
+    }
+  }
+
+  if (hasWorkSignal) {
     const prior = payload.history
       .filter((m) => m.role === 'user')
       .map((m) => m.content)
@@ -347,27 +460,29 @@ function buildLocalChatFallback(payload: {
     return {
       reply: isRefine
         ? 'Updated your plan! Review the revised brief below and adjust any title, service, or budget before publishing.'
-        : `Got it! For your ${brief.businessType.toLowerCase()} goal, I structured a draft brief so you can review the scope, tick the services you want, or ask me to add or adjust anything here.`,
+        : `Got it! I scoped this as **${brief.projectTitle}** (${brief.budgetEstimate.currency} ${brief.budgetEstimate.minimum} to ${brief.budgetEstimate.maximum}). Review the card on the left, tweak any detail, or reply here to add or adjust anything.`,
       intent: isRefine ? 'refinement' : 'project_brief',
       suggestedReplies: [
-        'Also add branding and promotional flyers',
+        'Also add social media promotion',
         'Keep this lean for a smaller budget',
         'How does Paystack escrow work?',
       ],
       brief,
+      aiProvider: 'local_fallback',
     }
   }
 
   return {
     reply:
-      'I am here to help turn business ideas or problems into clear, postable jobs. Share a quick sentence about what you run, what you want to launch, or what is slowing down your growth.',
-    intent: 'discovery',
+      "Oh, I see what you mean, though I can't go further on that topic here. Because I am Proof2Pay's work and business assistant, I am built to help you scope jobs, hire specialists, and grow a business. Share a task or business need whenever you are ready!",
+    intent: 'off_topic',
     suggestedReplies: [
-      'I want to grow an offline business',
-      'I am launching something new',
+      'I need a specific task done (flyer, video, writing)',
+      'I want to grow a business',
       'Ask me questions to figure out what I need',
     ],
     brief: null,
+    aiProvider: 'local_fallback',
   }
 }
 
@@ -390,6 +505,7 @@ export const aiService = {
         intent: AIChatResponse['intent']
         suggested_replies?: string[]
         brief?: BackendGeneratedProject | null
+        ai_provider?: string
       }>('/ai/chat', {
         message: payload.message,
         history: payload.history.slice(-16),
@@ -402,6 +518,7 @@ export const aiService = {
         intent: data.intent,
         suggestedReplies: data.suggested_replies || [],
         brief: data.brief ? mapBackendAnalysis(data.brief) : null,
+        aiProvider: data.ai_provider,
       }
     } catch {
       return buildLocalChatFallback(payload)

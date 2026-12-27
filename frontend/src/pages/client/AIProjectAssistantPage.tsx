@@ -402,7 +402,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     setAuthPromptOpen(false)
 
     const activeTracks = editableTracks.filter((t) => selectedTrackIds.includes(t.trackId))
-    if (mode === 'ai' && activeTracks.length > 1) {
+    if (mode === 'ai' && activeTracks.length >= 1) {
       setPublishingBatch(true)
       try {
         await projectService.createProjectsBatch(
@@ -459,24 +459,35 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     setPublishedSuccess(true)
   }
 
+  const singleTrackPreview =
+    mode === 'ai' && editableTracks.length === 1 ? editableTracks[0] : null
+
   const previewProject: Project = {
     id: 'preview',
     clientId: user?.id || 'usr-mensah',
     clientName: user?.fullName || 'Your Name',
     clientBusiness: resolvedBusinessHeader,
     clientAvatarUrl: user?.avatarUrl,
-    title: title || 'Your Project Title',
-    overview: overview || 'Describe what you need and contributors see a clear summary here.',
+    title: singleTrackPreview?.title || title || 'Your Project Title',
+    overview:
+      singleTrackPreview?.overview ||
+      overview ||
+      'Describe what you need and contributors see a clear summary here.',
     businessContext: '',
     problemStatement: '',
-    category,
-    services,
-    requiredSkills: skills.length ? skills : ['Custom Skills'],
-    deliverables,
-    budgetMin,
-    budgetMax,
+    category: singleTrackPreview?.category || category,
+    services: singleTrackPreview?.services || services,
+    requiredSkills:
+      singleTrackPreview?.requiredSkills?.length
+        ? singleTrackPreview.requiredSkills
+        : skills.length
+          ? skills
+          : ['Custom Skills'],
+    deliverables: singleTrackPreview?.deliverables || deliverables,
+    budgetMin: singleTrackPreview?.budgetMin ?? budgetMin,
+    budgetMax: singleTrackPreview?.budgetMax ?? budgetMax,
     currency,
-    durationWeeks,
+    durationWeeks: singleTrackPreview?.durationWeeks ?? durationWeeks,
     location: `${user?.city || 'Accra'}, ${country}`,
     status: 'open',
     applicantCount: 0,
@@ -582,11 +593,13 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             {/* Generated Specialist Branches */}
             <div>
               <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
-                {editableTracks.length > 0
-                  ? `Split into ${editableTracks.length} Specialist Jobs`
-                  : title.trim()
-                    ? 'Current Draft'
-                    : 'Draft Status'}
+                {editableTracks.length === 1
+                  ? '1 Focused Specialist Job'
+                  : editableTracks.length > 1
+                    ? `Split into ${editableTracks.length} Specialist Jobs`
+                    : title.trim()
+                      ? 'Current Draft'
+                      : 'Draft Status'}
               </p>
 
               {editableTracks.length > 0 ? (
@@ -1204,10 +1217,10 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       {chatMessages.length === 0 ? (
                         <div className="rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-4">
                           <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
-                            Business &amp; Tech Specialist
+                            Work &amp; Business Specialist
                           </span>
                           <p className="text-sm leading-relaxed text-forest-950">
-                            Say hi, ask how Proof2Pay works, or describe any problem you want your business to solve. I will talk it through with you and turn it into clear, separate specialist jobs whenever you are ready.
+                            Say hi, ask a work or business question, request a single task (like a campaign flyer, video edit, or translation), or describe a larger goal. Off-topic questions stay gently redirected to work and business.
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {WELCOME_CHIPS.map((chip) => (
@@ -1245,7 +1258,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                 {msg.role === 'assistant' && (
                                   <div className="mb-1 flex items-center gap-2">
                                     <span className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
-                                      Business &amp; Tech Specialist
+                                      Work &amp; Business Specialist
                                     </span>
                                     {msg.hasBriefUpdate && (
                                       <span className="rounded-full bg-lime px-2 py-0.5 text-[9.5px] font-bold text-forest-950">

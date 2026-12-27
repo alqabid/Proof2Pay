@@ -98,9 +98,11 @@ class AIChatResponseOut(BaseModel):
         "greeting",
         "discovery",
         "platform_help",
+        "business_advice",
         "off_topic",
         "project_brief",
         "refinement",
     ]
     suggested_replies: list[str] = []
     brief: GeneratedProjectOut | None = None
+    ai_provider: str = "smart_engine"
