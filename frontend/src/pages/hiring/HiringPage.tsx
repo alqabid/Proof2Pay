@@ -336,32 +336,35 @@ export function HiringPage() {
         image={heroConsultationImg}
         imageAlt="African business team reviewing hiring candidates"
         footer={
-          <div className="grid gap-3 md:grid-cols-[2fr_1fr_auto]">
+          <div className="grid gap-2.5 md:grid-cols-[2fr_1fr_auto] md:gap-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/60" />
               <input
                 className="h-11 w-full rounded-full border border-white/30 bg-white/95 pl-11 pr-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
-                placeholder="Search job title, company, skill, or city..."
+                placeholder="Search title, company, skill, or city..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <select
-              aria-label="Work mode filter"
-              value={workMode}
-              onChange={(e) => setWorkMode(e.target.value)}
-              className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 py-0 text-sm font-medium leading-11 text-forest-900 shadow-sm focus:border-lime focus:bg-white focus:outline-none"
-            >
-              {WORK_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {m === 'All' ? 'All Work Modes' : m}
-                </option>
-              ))}
-            </select>
-            <Button size="lg" onClick={handleOpenPost} className="h-11 whitespace-nowrap">
-              <Plus className="h-4 w-4" />
-              Post a Job Vacancy
-            </Button>
+            <div className="grid grid-cols-2 gap-2.5 md:contents">
+              <select
+                aria-label="Work mode filter"
+                value={workMode}
+                onChange={(e) => setWorkMode(e.target.value)}
+                className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 py-0 text-sm font-medium leading-11 text-forest-900 shadow-sm focus:border-lime focus:bg-white focus:outline-none"
+              >
+                {WORK_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {m === 'All' ? 'All Modes' : m}
+                  </option>
+                ))}
+              </select>
+              <Button size="lg" onClick={handleOpenPost} className="h-11 whitespace-nowrap px-4">
+                <Plus className="h-4 w-4" />
+                <span className="sm:hidden">Post Vacancy</span>
+                <span className="hidden sm:inline">Post a Job Vacancy</span>
+              </Button>
+            </div>
           </div>
         }
       />
@@ -398,14 +401,14 @@ export function HiringPage() {
         )}
 
         {/* Employment type filter pills */}
-        <div className="mb-8 flex flex-wrap items-center gap-2">
+        <div className="no-scrollbar mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:mb-8 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {EMPLOYMENT_TYPES.map((type) => (
             <button
               key={type}
               type="button"
               onClick={() => setEmploymentType(type)}
               className={cn(
-                'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition',
+                'shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition',
                 employmentType === type
                   ? 'bg-forest-900 text-lime shadow-sm'
                   : 'glass text-forest-800 hover:bg-white'

@@ -44,7 +44,7 @@ export const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-11 items-center justify-center rounded-full bg-forest-900/[0.06] p-1 text-forest-700',
+      'no-scrollbar flex h-11 w-full max-w-full items-center justify-start overflow-x-auto rounded-full bg-forest-900/[0.06] p-1 text-forest-700 sm:inline-flex sm:w-auto sm:justify-center',
       className
     )}
     {...props}
@@ -88,13 +88,14 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 w-[95vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[28px] border border-white/70 bg-white/85 p-7 shadow-[0_40px_80px_-30px_rgba(7,17,12,0.5)] backdrop-blur-2xl focus:outline-none',
+        'fixed inset-x-0 bottom-0 top-auto z-50 max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-t-[28px] rounded-b-none border border-white/70 bg-white/95 px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-[0_-20px_60px_-20px_rgba(7,17,12,0.35)] backdrop-blur-2xl focus:outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[95vw] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:bg-white/90 sm:p-7 sm:shadow-[0_40px_80px_-30px_rgba(7,17,12,0.5)]',
         className
       )}
       {...props}
     >
+      <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-forest-900/15 sm:hidden" />
       {children}
-      <DialogPrimitive.Close className="absolute right-5 top-5 rounded-full p-1.5 text-forest-700/60 transition hover:rotate-90 hover:bg-forest-900/5 hover:text-forest-900 cursor-pointer">
+      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-1.5 text-forest-700/60 transition hover:rotate-90 hover:bg-forest-900/5 hover:text-forest-900 cursor-pointer sm:right-5 sm:top-5">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>

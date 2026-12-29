@@ -313,7 +313,7 @@ export function MessagesInbox() {
         )}
       </div>
 
-      <div className="glass grid h-[calc(100dvh-13rem)] min-h-[480px] overflow-hidden rounded-[24px] sm:rounded-[28px] lg:h-[620px] lg:grid-cols-[320px_1fr]">
+      <div className="glass grid h-[calc(100dvh-14rem)] min-h-[440px] overflow-hidden rounded-[24px] sm:rounded-[28px] lg:h-[620px] lg:grid-cols-[320px_1fr]">
         {/* Conversation list */}
         <div
           className={cn(

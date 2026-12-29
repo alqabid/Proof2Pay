@@ -303,6 +303,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [previewTimestamp] = useState(() => new Date().toISOString())
 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
+  const [mobileTab, setMobileTab] = useState<'chat' | 'briefs' | 'starters'>('chat')
   const [draftRestoredNotice, setDraftRestoredNotice] = useState(false)
   const [publishError, setPublishError] = useState<string | null>(null)
   const [showTapTemplates, setShowTapTemplates] = useState(false)
@@ -723,13 +724,57 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   return (
     <div
       className={cn(
-        'pb-10',
-        publicShell && 'mx-auto max-w-[1360px] px-3 pt-24 pb-16 sm:px-6 sm:pt-28'
+        'pb-6 sm:pb-10',
+        publicShell && 'mx-auto max-w-[1360px] px-2.5 pt-20 pb-8 sm:px-6 sm:pt-28 sm:pb-16'
       )}
     >
+      {/* Mobile-only App Segmented Tab Bar */}
+      <div className="mb-3 grid grid-cols-3 gap-1 rounded-full border border-forest-900/10 bg-white p-1 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileTab('chat')}
+          className={cn(
+            'cursor-pointer rounded-full py-2 text-xs font-semibold transition',
+            mobileTab === 'chat' ? 'bg-forest-900 text-lime' : 'text-forest-800'
+          )}
+        >
+          Chat
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('briefs')}
+          className={cn(
+            'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition',
+            mobileTab === 'briefs' ? 'bg-forest-900 text-lime' : 'text-forest-800'
+          )}
+        >
+          <span>Job Cards</span>
+          {(editableTracks.length > 0 || title.trim()) && (
+            <span
+              className={cn(
+                'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold',
+                mobileTab === 'briefs' ? 'bg-lime text-forest-950' : 'bg-forest-900 text-lime'
+              )}
+            >
+              {editableTracks.length || 1}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('starters')}
+          className={cn(
+            'cursor-pointer rounded-full py-2 text-xs font-semibold transition',
+            mobileTab === 'starters' ? 'bg-forest-900 text-lime' : 'text-forest-800'
+          )}
+        >
+          Ideas
+        </button>
+      </div>
+
       {/* Clean Two-Pane AI Workspace Frame */}
-      <div className="overflow-hidden rounded-[32px] border border-forest-900/10 bg-[#f3f2ee] p-3 sm:p-5">
-        <div className="grid gap-4 lg:grid-cols-[54px_300px_1fr] xl:grid-cols-[56px_320px_1fr]">
+      <div className="overflow-hidden rounded-[24px] border border-forest-900/10 bg-[#f3f2ee] p-2.5 sm:rounded-[32px] sm:p-5">
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[54px_300px_1fr] xl:grid-cols-[56px_320px_1fr]">
           {/* 1. LEFT SLIM ICON RAIL */}
           <aside className="hidden flex-col items-center justify-between py-2 lg:flex">
             <button
@@ -793,10 +838,17 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </aside>
 
           {/* 2. MIDDLE COLUMN: GENERATED JOB BRIEFS / SPLIT BRANCHES */}
-          <aside className="order-2 flex min-w-0 flex-col gap-4 lg:order-none">
+          <aside
+            className={cn(
+              'order-2 min-w-0 flex-col gap-4 lg:order-none lg:flex',
+              mobileTab === 'chat' ? 'hidden' : 'flex'
+            )}
+          >
             <div className="flex items-center justify-between px-1 pt-1">
               <div>
-                <h2 className="font-display text-xl font-bold text-forest-950">Your Job Briefs</h2>
+                <h2 className="font-display text-xl font-bold text-forest-950">
+                  {mobileTab === 'starters' ? 'Ideas & Currency' : 'Your Job Briefs'}
+                </h2>
                 <p className="text-[11px] text-forest-700/70">
                   Separate specialist jobs &amp; budgets
                 </p>
@@ -816,7 +868,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             </div>
 
             {/* Generated Specialist Branches */}
-            <div>
+            <div className={cn(mobileTab === 'starters' && 'hidden lg:block')}>
               <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
                 {editableTracks.length === 1
                   ? '1 Focused Specialist Job'
@@ -1057,7 +1109,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             </div>
 
             {/* Broad Cross-Industry Thinking Starters */}
-            <div>
+            <div className={cn(mobileTab === 'briefs' && 'hidden lg:block')}>
               <p className="mb-2 px-1 text-xs font-semibold text-forest-700/70">
                 Ways to Frame Your Goal
               </p>
@@ -1081,6 +1133,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       type="button"
                       onClick={() => {
                         setMode('ai')
+                        setMobileTab('chat')
                         setDescription(story.text)
                         window.requestAnimationFrame(() => chatInputRef.current?.focus())
                       }}
@@ -1098,10 +1151,15 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </aside>
 
           {/* 3. RIGHT MAIN WORKSPACE CARD */}
-          <main className="order-1 flex min-h-[680px] min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-forest-900/10 bg-white p-5 sm:p-7 lg:order-none">
+          <main
+            className={cn(
+              'order-1 min-h-[calc(100dvh-14rem)] min-w-0 flex-col justify-between overflow-hidden rounded-[22px] border border-forest-900/10 bg-white p-3.5 sm:rounded-[28px] sm:p-7 lg:order-none lg:flex lg:min-h-[680px]',
+              mobileTab === 'chat' ? 'flex' : 'hidden'
+            )}
+          >
             {/* Top Bar */}
             <div className="min-w-0">
-              <div className="flex items-center justify-between gap-3 border-b border-forest-900/8 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-forest-900/8 pb-3 sm:gap-3 sm:pb-4">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-[11px] font-semibold text-forest-900">
                     <Compass className="h-3.5 w-3.5" />
@@ -1623,6 +1681,22 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       <div ref={chatEndRef} />
                     </div>
 
+                    {/* Mobile Jump-to-Briefs Banner */}
+                    {editableTracks.length > 0 && !chatMutation.isPending && (
+                      <button
+                        type="button"
+                        onClick={() => setMobileTab('briefs')}
+                        className="flex w-full cursor-pointer items-center justify-between rounded-2xl bg-forest-900 px-4 py-2.5 text-left text-xs font-semibold text-lime lg:hidden"
+                      >
+                        <span>
+                          {editableTracks.length} Specialist Job Card{editableTracks.length > 1 ? 's' : ''} ready
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          Review &amp; Price <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </button>
+                    )}
+
                     {/* Compact Publish Strip when Job Cards are ready */}
                     {editableTracks.length > 0 && !chatMutation.isPending && (
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest-900/10 bg-[#faf9f6] px-4 py-3">
@@ -1693,26 +1767,26 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
             </div>
 
             {/* Bottom 4 Action Cards + Rounded Chat Input Bar */}
-            <div className="mt-6 min-w-0 space-y-3 pt-4">
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="mt-4 min-w-0 space-y-2.5 pt-3 sm:mt-6 sm:space-y-3 sm:pt-4">
+              <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-4 sm:gap-2.5 sm:overflow-visible">
                 <button
                   type="button"
                   onClick={() => setShowTapTemplates((p) => !p)}
                   className={cn(
-                    'flex cursor-pointer flex-col items-start justify-between rounded-2xl border p-3 text-left transition',
+                    'flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-left transition sm:flex-col sm:items-start sm:justify-between sm:rounded-2xl sm:p-3',
                     showTapTemplates
                       ? 'border-forest-900 bg-forest-900 text-white'
                       : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
                   )}
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
-                    <Briefcase className="h-4 w-4" />
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-forest-900 sm:h-8 sm:w-8 sm:rounded-xl">
+                    <Briefcase className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </div>
-                  <div className="mt-2.5">
-                    <span className="block text-xs font-semibold">Tap &amp; Build</span>
+                  <div className="sm:mt-2.5">
+                    <span className="block whitespace-nowrap text-xs font-semibold">Tap &amp; Build</span>
                     <span
                       className={cn(
-                        'block text-[10px]',
+                        'hidden text-[10px] sm:block',
                         showTapTemplates ? 'text-white/75' : 'text-forest-700/70'
                       )}
                     >
@@ -1725,20 +1799,20 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   type="button"
                   onClick={handleSwitchToScratch}
                   className={cn(
-                    'flex cursor-pointer flex-col items-start justify-between rounded-2xl border p-3 text-left transition',
+                    'flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-left transition sm:flex-col sm:items-start sm:justify-between sm:rounded-2xl sm:p-3',
                     mode === 'visual'
                       ? 'border-forest-900 bg-forest-900 text-white'
                       : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
                   )}
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
-                    <PenTool className="h-4 w-4" />
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-forest-900 sm:h-8 sm:w-8 sm:rounded-xl">
+                    <PenTool className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </div>
-                  <div className="mt-2.5">
-                    <span className="block text-xs font-semibold">Write from Scratch</span>
+                  <div className="sm:mt-2.5">
+                    <span className="block whitespace-nowrap text-xs font-semibold">Write from Scratch</span>
                     <span
                       className={cn(
-                        'block text-[10px]',
+                        'hidden text-[10px] sm:block',
                         mode === 'visual' ? 'text-white/75' : 'text-forest-700/70'
                       )}
                     >
@@ -1751,22 +1825,22 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   type="button"
                   onClick={handleVoicePitch}
                   className={cn(
-                    'flex cursor-pointer flex-col items-start justify-between rounded-2xl border p-3 text-left transition',
+                    'flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-left transition sm:flex-col sm:items-start sm:justify-between sm:rounded-2xl sm:p-3',
                     listening
                       ? 'border-forest-900 bg-forest-900 text-lime'
                       : 'border-forest-900/10 bg-[#f6f5f1] text-forest-900 hover:bg-sand'
                   )}
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
-                    <Mic className="h-4 w-4" />
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-forest-900 sm:h-8 sm:w-8 sm:rounded-xl">
+                    <Mic className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </div>
-                  <div className="mt-2.5">
-                    <span className="block text-xs font-semibold">
+                  <div className="sm:mt-2.5">
+                    <span className="block whitespace-nowrap text-xs font-semibold">
                       {listening ? 'Stop Voice' : 'Audio Pitch'}
                     </span>
                     <span
                       className={cn(
-                        'block text-[10px]',
+                        'hidden text-[10px] sm:block',
                         listening ? 'text-lime/80' : 'text-forest-700/70'
                       )}
                     >
@@ -1779,14 +1853,14 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   type="button"
                   disabled={!title.trim() && editableTracks.length === 0}
                   onClick={() => setShowPreviewModal(true)}
-                  className="flex cursor-pointer flex-col items-start justify-between rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-3 text-left text-forest-900 transition hover:bg-sand disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-forest-900/10 bg-[#f6f5f1] px-3 py-2 text-left text-forest-900 transition hover:bg-sand disabled:cursor-not-allowed disabled:opacity-50 sm:flex-col sm:items-start sm:justify-between sm:rounded-2xl sm:p-3"
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-forest-900">
-                    <Eye className="h-4 w-4" />
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-forest-900 sm:h-8 sm:w-8 sm:rounded-xl">
+                    <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </div>
-                  <div className="mt-2.5">
-                    <span className="block text-xs font-semibold">Preview Job Card</span>
-                    <span className="block text-[10px] text-forest-700/70">
+                  <div className="sm:mt-2.5">
+                    <span className="block whitespace-nowrap text-xs font-semibold">Preview Card</span>
+                    <span className="hidden text-[10px] text-forest-700/70 sm:block">
                       {title.trim() || editableTracks.length > 0
                         ? 'See what talent sees'
                         : 'Draft a brief first'}

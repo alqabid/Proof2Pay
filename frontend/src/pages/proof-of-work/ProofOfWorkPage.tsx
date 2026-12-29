@@ -43,17 +43,17 @@ export function ProofOfWorkPage() {
         image={personaAbenaImg}
         imageAlt="Young African graduate smiling with a tablet in a co-working space"
         footer={
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[
-              { label: isAuthenticated ? 'Your verified jobs' : 'Verified engagements', value: displayRecords.length, suffix: '' },
-              { label: 'Client sign-off rate', value: 100, suffix: '%' },
-              { label: 'CV years required', value: 0, suffix: ' yrs' },
+              { label: isAuthenticated ? 'Verified' : 'Engagements', value: displayRecords.length, suffix: '' },
+              { label: 'Sign-off rate', value: 100, suffix: '%' },
+              { label: 'CV years req.', value: 0, suffix: ' yrs' },
             ].map((s) => (
-              <div key={s.label} className="glass-dark rounded-2xl px-5 py-3.5 text-white">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/55">
+              <div key={s.label} className="glass-dark rounded-2xl px-3 py-2.5 text-white sm:px-5 sm:py-3.5">
+                <p className="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-white/60 sm:text-[10px] sm:tracking-[0.18em]">
                   {s.label}
                 </p>
-                <p className="mt-1 font-display text-2xl font-semibold text-lime">
+                <p className="mt-0.5 font-display text-lg font-semibold text-lime sm:mt-1 sm:text-2xl">
                   <CountUp to={s.value} suffix={s.suffix} />
                 </p>
               </div>

@@ -29,7 +29,7 @@ export function PageHeroHeader({
 }: PageHeroHeaderProps) {
   return (
     <section className={cn('relative overflow-hidden bg-[#f8f7f3]', className)}>
-      <div className="relative mx-auto flex min-h-[420px] max-w-[1440px] flex-col sm:min-h-[460px]">
+      <div className="relative mx-auto flex min-h-[300px] max-w-[1440px] flex-col sm:min-h-[460px]">
         {/* Photographic backdrop with clean dark scrim for text + subtle bottom-only blend into #f8f7f3 */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <img src={image} alt={imageAlt} className="h-full w-full animate-kenburns object-cover" />
@@ -44,27 +44,27 @@ export function PageHeroHeader({
           />
         </div>
 
-        <div className="h-24 shrink-0 sm:h-28" />
+        <div className="h-20 shrink-0 sm:h-28" />
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[1260px] flex-1 items-center px-6 pb-8 sm:px-10">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1260px] flex-1 items-center px-4 pb-5 sm:px-10 sm:pb-8">
           <div className="max-w-2xl">
             <div className="animate-fade-up">
               <Eyebrow tone="dark">{badge}</Eyebrow>
             </div>
             <h1
-              className="mt-4 animate-fade-up text-balance font-display text-4xl font-semibold leading-[1.02] text-white sm:text-5xl lg:text-6xl"
+              className="mt-3 animate-fade-up text-balance font-display text-[1.95rem] font-semibold leading-[1.06] text-white sm:mt-4 sm:text-5xl lg:text-6xl"
               style={{ animationDelay: '100ms' }}
             >
               {title} {highlight && <span className="serif-accent text-lime">{highlight}</span>}
             </h1>
             <p
-              className="mt-4 max-w-xl animate-fade-up text-base leading-relaxed text-white/80 sm:text-lg"
+              className="mt-3 max-w-xl animate-fade-up text-sm leading-relaxed text-white/80 sm:mt-4 sm:text-lg"
               style={{ animationDelay: '200ms' }}
             >
               {description}
             </p>
             {children && (
-              <div className="mt-7 animate-fade-up" style={{ animationDelay: '300ms' }}>
+              <div className="mt-5 animate-fade-up sm:mt-7" style={{ animationDelay: '300ms' }}>
                 {children}
               </div>
             )}
@@ -72,7 +72,7 @@ export function PageHeroHeader({
         </div>
 
         {footer && (
-          <div className="relative z-10 mx-auto w-full max-w-[1260px] animate-fade-up px-6 pb-6 sm:px-10 sm:pb-8" style={{ animationDelay: '400ms' }}>
+          <div className="relative z-10 mx-auto w-full max-w-[1260px] animate-fade-up px-4 pb-5 sm:px-10 sm:pb-8" style={{ animationDelay: '400ms' }}>
             {footer}
           </div>
         )}

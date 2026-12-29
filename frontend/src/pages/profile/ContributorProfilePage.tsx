@@ -181,9 +181,9 @@ export function ContributorProfilePage() {
             />
           </div>
 
-          <div className="h-24 shrink-0 sm:h-28" />
+          <div className="h-20 shrink-0 sm:h-28" />
 
-          <div className="relative z-10 mx-auto max-w-[1260px] px-6 pb-14 pt-4 sm:px-10">
+          <div className="relative z-10 mx-auto max-w-[1260px] px-4 pb-10 pt-3 sm:px-10 sm:pb-14 sm:pt-4">
             {isOwnProfile && (
               <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
                 {mediaNotice && (
@@ -269,54 +269,69 @@ export function ContributorProfilePage() {
               </div>
             )}
 
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="relative shrink-0 self-start sm:self-auto">
-                {activeAvatar ? (
-                  <img
-                    src={activeAvatar}
-                    alt={contributor.fullName}
-                    className="h-28 w-24 shrink-0 rounded-[22px] border-2 border-lime/70 object-cover object-top shadow-lg"
-                  />
-                ) : (
-                  <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-[22px] border-2 border-lime/40 bg-lime font-display text-3xl font-bold text-forest-950 shadow-lg">
-                    {contributor.fullName
-                      .split(' ')
-                      .slice(0, 2)
-                      .map((n) => n[0])
-                      .join('')
-                      .toUpperCase()}
-                  </div>
-                )}
-
-                {isOwnProfile && (
-                  <>
-                    <input
-                      ref={avatarInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={handleAvatarChange}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+              <div className="flex items-center gap-4 sm:contents">
+                <div className="relative shrink-0">
+                  {activeAvatar ? (
+                    <img
+                      src={activeAvatar}
+                      alt={contributor.fullName}
+                      className="h-20 w-[72px] shrink-0 rounded-[18px] border-2 border-lime/70 object-cover object-top shadow-lg sm:h-28 sm:w-24 sm:rounded-[22px]"
                     />
-                    <button
-                      type="button"
-                      onClick={() => avatarInputRef.current?.click()}
-                      disabled={uploadingAvatar}
-                      title={activeAvatar ? 'Change profile photo' : 'Add profile photo'}
-                      aria-label={activeAvatar ? 'Change profile photo' : 'Add profile photo'}
-                      className="absolute -bottom-2 -right-2 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-forest-950 bg-white text-forest-950 shadow-md transition hover:bg-lime disabled:opacity-60"
-                    >
-                      {uploadingAvatar ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Camera className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </>
-                )}
+                  ) : (
+                    <div className="flex h-20 w-[72px] shrink-0 items-center justify-center rounded-[18px] border-2 border-lime/40 bg-lime font-display text-2xl font-bold text-forest-950 shadow-lg sm:h-28 sm:w-24 sm:rounded-[22px] sm:text-3xl">
+                      {contributor.fullName
+                        .split(' ')
+                        .slice(0, 2)
+                        .map((n) => n[0])
+                        .join('')
+                        .toUpperCase()}
+                    </div>
+                  )}
+
+                  {isOwnProfile && (
+                    <>
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={handleAvatarChange}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => avatarInputRef.current?.click()}
+                        disabled={uploadingAvatar}
+                        title={activeAvatar ? 'Change profile photo' : 'Add profile photo'}
+                        aria-label={activeAvatar ? 'Change profile photo' : 'Add profile photo'}
+                        className="absolute -bottom-1.5 -right-1.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-forest-950 bg-white text-forest-950 shadow-md transition hover:bg-lime disabled:opacity-60 sm:-bottom-2 sm:-right-2 sm:h-8 sm:w-8"
+                      >
+                        {uploadingAvatar ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                <div className="min-w-0 sm:hidden">
+                  <h1 className="truncate font-display text-2xl font-semibold tracking-tight text-white">
+                    {contributor.fullName}
+                  </h1>
+                  <p className="mt-0.5 line-clamp-2 text-xs font-medium text-lime">
+                    {contributor.headline}
+                  </p>
+                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-white/75">
+                    <MapPin className="h-3 w-3 text-lime" />
+                    {contributor.city}, {contributor.country}
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="space-y-2.5 sm:space-y-3">
+                <div className="hidden flex-wrap items-center gap-3 sm:flex">
                   <Eyebrow tone="dark">
                     {contributor.availability === 'available' ? 'Available for Work' : 'Limited Availability'}
                   </Eyebrow>
@@ -326,10 +341,10 @@ export function ContributorProfilePage() {
                   </span>
                 </div>
 
-                <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                <h1 className="hidden font-display text-3xl font-semibold tracking-tight text-white sm:block sm:text-5xl">
                   {contributor.fullName}
                 </h1>
-                <p className="text-base font-medium text-lime">{contributor.headline}</p>
+                <p className="hidden text-base font-medium text-lime sm:block">{contributor.headline}</p>
                 <p className="max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
                   {contributor.bio}
                 </p>
@@ -422,27 +437,27 @@ export function ContributorProfilePage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-forest-900/10 bg-forest-900 p-4 text-white">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-lime">
-                    Platform Proof (80% Weight)
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div className="rounded-2xl border border-forest-900/10 bg-forest-900 p-3 text-white sm:p-4">
+                  <p className="text-[9.5px] font-semibold uppercase tracking-wider text-lime sm:text-[10px]">
+                    Platform Proof (80%)
                   </p>
-                  <p className="mt-1 font-display text-2xl font-bold">
+                  <p className="mt-1 font-display text-xl font-bold sm:text-2xl">
                     {contributor.proofOfWork.length} verified
                   </p>
-                  <p className="mt-0.5 text-[11px] text-white/65">
+                  <p className="mt-0.5 text-[10.5px] text-white/65 sm:text-[11px]">
                     {contributor.completedProjectsCount} completed on Proof2Pay
                   </p>
                 </div>
-                <div className="rounded-2xl border border-forest-900/10 bg-sand/55 p-4 text-forest-950">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
-                    CV / LinkedIn (Self-Reported)
+                <div className="rounded-2xl border border-forest-900/10 bg-sand/55 p-3 text-forest-950 sm:p-4">
+                  <p className="text-[9.5px] font-semibold uppercase tracking-wider text-forest-700/70 sm:text-[10px]">
+                    CV / LinkedIn
                   </p>
-                  <p className="mt-1 font-display text-2xl font-bold">
+                  <p className="mt-1 font-display text-xl font-bold sm:text-2xl">
                     {contributor.resumeText || contributor.socialLinks?.linkedin ? 'Provided' : 'None'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-forest-700/75">
-                    Context only, not platform-verified
+                  <p className="mt-0.5 text-[10.5px] text-forest-700/75 sm:text-[11px]">
+                    Self-reported context
                   </p>
                 </div>
               </div>

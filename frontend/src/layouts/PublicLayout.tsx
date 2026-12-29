@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { BackgroundRings } from '@/components/common/BackgroundRings'
 import { Footer } from '@/components/layout/Footer'
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { Navbar } from '@/components/layout/Navbar'
+import { cn } from '@/lib/utils'
 
 export function AmbientBackdrop() {
   return <BackgroundRings />
@@ -10,18 +12,26 @@ export function AmbientBackdrop() {
 
 export function PublicLayout() {
   const { pathname } = useLocation()
+  const isHome = pathname === '/'
+
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [pathname])
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col bg-transparent">
+    <div
+      className={cn(
+        'relative isolate flex min-h-screen flex-col bg-transparent',
+        !isHome && 'pb-20 lg:pb-0'
+      )}
+    >
       <BackgroundRings />
       <Navbar />
       <main key={pathname} className="flex-1 animate-fade-in">
         <Outlet />
       </main>
       <Footer />
+      {!isHome && <MobileBottomNav />}
     </div>
   )
 }

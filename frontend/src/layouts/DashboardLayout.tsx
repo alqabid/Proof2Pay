@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Logo } from '@/components/common/Logo'
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
@@ -303,12 +304,14 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8">
+        <main className="flex-1 px-3.5 pt-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           <div className="mx-auto max-w-6xl animate-fade-in">
             <Outlet />
           </div>
         </main>
       </div>
+
+      <MobileBottomNav onOpenMenu={() => setSidebarOpen(true)} />
     </div>
   )
 }

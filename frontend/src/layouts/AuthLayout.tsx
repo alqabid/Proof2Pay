@@ -51,7 +51,7 @@ export function AuthLayout() {
   const current = AUTH_SLIDES[slide]
 
   return (
-    <div className="relative isolate flex min-h-screen bg-transparent p-3 sm:p-5">
+    <div className="relative isolate flex min-h-screen bg-transparent p-2.5 sm:p-5">
       <AmbientBackdrop />
 
       <div className="mx-auto grid w-full max-w-[1380px] gap-4 lg:grid-cols-[1.05fr_1fr]">
@@ -124,11 +124,11 @@ export function AuthLayout() {
 
         {/* Right frosted glass form area */}
         <section className="flex flex-col justify-between rounded-[32px] py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between lg:hidden">
+          <div className="flex items-center justify-between rounded-2xl border border-forest-900/10 bg-white/90 px-4 py-2.5 shadow-sm lg:hidden">
             <Logo tone="dark" />
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/70 px-3.5 py-1.5 text-xs font-medium text-forest-900 backdrop-blur"
+              className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/15 bg-sand px-3.5 py-1.5 text-xs font-medium text-forest-900"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Home

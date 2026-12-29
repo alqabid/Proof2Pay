@@ -75,6 +75,7 @@ export function OpportunityDiscoveryPage() {
   const [proposedBudget, setProposedBudget] = useState<number>(400)
   const [estimatedWeeks, setEstimatedWeeks] = useState<number>(4)
   const [appliedSuccess, setAppliedSuccess] = useState(false)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [pageNotice, setPageNotice] = useState<string | null>(null)
   const [applyError, setApplyError] = useState<string | null>(null)
 
@@ -201,37 +202,54 @@ export function OpportunityDiscoveryPage() {
         image={personaKojoImg}
         imageAlt="Young African developer working on a laptop"
         footer={
-          <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/60" />
-              <input
-                className="h-11 w-full rounded-full border border-white/30 bg-white/95 pl-11 pr-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
-                placeholder="Search by project, problem, or skill (React, Branding)..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+          <div className="grid gap-2.5 md:grid-cols-[2fr_1fr_1fr] md:gap-3">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/60" />
+                <input
+                  className="h-11 w-full rounded-full border border-white/30 bg-white/95 pl-11 pr-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+                  placeholder="Search job, problem, or skill..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                aria-expanded={mobileFiltersOpen}
+                aria-label="Toggle filters"
+                className={cn(
+                  'inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-sm transition md:hidden',
+                  mobileFiltersOpen ? 'bg-lime text-forest-950' : 'bg-white/95 text-forest-900'
+                )}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Filters
+              </button>
             </div>
-            <input
-              className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
-              placeholder="Skill (e.g. Python)"
-              value={skill}
-              onChange={(e) => setSkill(e.target.value)}
-            />
-            <div className="grid grid-cols-2 gap-3">
+            <div className={cn('gap-2.5 md:contents', mobileFiltersOpen ? 'grid' : 'hidden')}>
               <input
-                type="number"
                 className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
-                placeholder="Max $"
-                value={maxBudget}
-                onChange={(e) => setMaxBudget(e.target.value)}
+                placeholder="Skill (e.g. Python)"
+                value={skill}
+                onChange={(e) => setSkill(e.target.value)}
               />
-              <input
-                type="number"
-                className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
-                placeholder="Max weeks"
-                value={maxWeeks}
-                onChange={(e) => setMaxWeeks(e.target.value)}
-              />
+              <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+                <input
+                  type="number"
+                  className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+                  placeholder="Max $"
+                  value={maxBudget}
+                  onChange={(e) => setMaxBudget(e.target.value)}
+                />
+                <input
+                  type="number"
+                  className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
+                  placeholder="Max weeks"
+                  value={maxWeeks}
+                  onChange={(e) => setMaxWeeks(e.target.value)}
+                />
+              </div>
             </div>
           </div>
         }
@@ -288,9 +306,9 @@ export function OpportunityDiscoveryPage() {
         )}
 
         {/* Category + Sort bar */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/10 bg-white/60 px-3.5 py-1.5 text-xs font-semibold text-forest-800 backdrop-blur">
+        <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-forest-900/10 bg-white/60 px-3.5 py-1.5 text-xs font-semibold text-forest-800 backdrop-blur">
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Category
             </span>
@@ -300,7 +318,7 @@ export function OpportunityDiscoveryPage() {
                 type="button"
                 onClick={() => setCategory(cat)}
                 className={cn(
-                  'cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300',
+                  'shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300',
                   category === cat
                     ? 'bg-forest-900 text-lime shadow-sm'
                     : 'glass text-forest-800 hover:bg-white'
@@ -314,7 +332,7 @@ export function OpportunityDiscoveryPage() {
             aria-label="Sort projects"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'newest' | 'budget_high' | 'fastest')}
-            className="h-9 rounded-full border border-forest-900/15 bg-white px-3.5 text-xs font-semibold text-forest-900 focus:outline-none"
+            className="h-9 w-full rounded-full border border-forest-900/15 bg-white px-3.5 text-xs font-semibold text-forest-900 focus:outline-none sm:w-auto"
           >
             <option value="newest">Sort: Newest</option>
             <option value="budget_high">Sort: Highest Budget</option>
