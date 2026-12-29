@@ -35,16 +35,30 @@ apiClient.interceptors.response.use(
       return apiClient.request(config)
     }
 
+    const status = error?.response?.status
+    const requestUrl = String(config?.url || '')
+    const isAuthRequest = requestUrl.includes('/auth/')
+    const storedToken = localStorage.getItem('p2p_access_token')
+    const isSessionExpired = status === 401 && !isAuthRequest && Boolean(storedToken)
+
+    if (isSessionExpired) {
+      localStorage.removeItem('p2p_user')
+      localStorage.removeItem('p2p_access_token')
+      window.dispatchEvent(new CustomEvent('p2p:session-expired'))
+    }
+
     const isTimeout =
       error?.code === 'ECONNABORTED' ||
       String(error?.message || '').toLowerCase().includes('timeout')
-    const message = isTimeout
-      ? 'The server is waking up from sleep. Please wait a few seconds and try again.'
-      : error?.response?.data?.detail ||
-        error?.message ||
-        'An unexpected network error occurred.'
+    const message = isSessionExpired
+      ? 'Your session expired. Please sign in again to continue.'
+      : isTimeout
+        ? 'The server is waking up from sleep. Please wait a few seconds and try again.'
+        : error?.response?.data?.detail ||
+          error?.message ||
+          'An unexpected network error occurred.'
     const wrapped = new Error(message) as Error & { status?: number }
-    wrapped.status = error?.response?.status
+    wrapped.status = status
     return Promise.reject(wrapped)
   }
 )

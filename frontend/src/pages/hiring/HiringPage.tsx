@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Award,
   Briefcase,
@@ -29,6 +29,7 @@ import {
   Label,
 } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
+import { buildLoginRedirectState } from '@/lib/authRedirect'
 import { cn, formatCurrency } from '@/lib/utils'
 import {
   hiringService,
@@ -50,9 +51,12 @@ const CATEGORIES = [
 const CURRENCIES = ['USD', 'GHS', 'NGN', 'KES', 'ZAR', 'RWF', 'EGP', 'XOF']
 
 export function HiringPage() {
-  const { user } = useAuth()
+  const { user, isAuthenticated } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [vacancies, setVacancies] = useState<JobVacancy[]>([])
   const [loading, setLoading] = useState(true)
+  const [pageNotice, setPageNotice] = useState<string | null>(null)
 
   // Filters
   const [search, setSearch] = useState('')
@@ -84,6 +88,7 @@ export function HiringPage() {
   const [respDraft, setRespDraft] = useState('')
   const [posting, setPosting] = useState(false)
   const [postNotice, setPostNotice] = useState(false)
+  const [postError, setPostError] = useState<string | null>(null)
 
   // Apply Modal
   const [applyingVacancy, setApplyingVacancy] = useState<JobVacancy | null>(null)
@@ -98,11 +103,13 @@ export function HiringPage() {
   const [appCover, setAppCover] = useState('')
   const [submittingApp, setSubmittingApp] = useState(false)
   const [appSuccess, setAppSuccess] = useState(false)
+  const [applyError, setApplyError] = useState<string | null>(null)
 
   // Applicants Review Modal
   const [reviewingVacancy, setReviewingVacancy] = useState<JobVacancy | null>(null)
   const [applicants, setApplicants] = useState<VacancyApplication[]>([])
   const [loadingApps, setLoadingApps] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
   const [pipelineFilter, setPipelineFilter] = useState<'all' | 'pending' | 'shortlisted' | 'hired'>('all')
 
   useEffect(() => {
@@ -131,17 +138,49 @@ export function HiringPage() {
     })
   }, [vacancies, search, employmentType, workMode])
 
+  const canManageVacancy = (v: JobVacancy) =>
+    Boolean(
+      isAuthenticated &&
+        user &&
+        (v.posterId === user.id || (user.role as string) === 'admin')
+    )
+
   const handleOpenPost = () => {
-    setPosterName(user?.fullName ?? '')
-    setCompanyName('')
+    if (!isAuthenticated || !user) {
+      navigate('/login', {
+        state: buildLoginRedirectState(
+          '/hiring?action=post',
+          'Sign in or create a Business account to post a job vacancy.',
+          'client'
+        ),
+      })
+      return
+    }
+    if (user.role !== 'client' && (user.role as string) !== 'admin') {
+      setPageNotice(
+        'Only Business accounts can post company vacancies. Sign in with a Business account to hire talent.'
+      )
+      return
+    }
+    setPageNotice(null)
+    setPostError(null)
+    setPosterName(user.fullName ?? '')
+    setCompanyName(user.businessName ?? '')
     setPostNotice(false)
     setPostOpen(true)
   }
 
   const handleCreateVacancy = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !summary.trim() || !posterName.trim()) return
-    if (postAs === 'company' && !companyName.trim()) return
+    setPostError(null)
+    if (!title.trim() || !summary.trim() || !posterName.trim()) {
+      setPostError('Please fill in your name, job title, and role summary.')
+      return
+    }
+    if (postAs === 'company' && !companyName.trim()) {
+      setPostError('Please enter your company name.')
+      return
+    }
 
     setPosting(true)
     try {
@@ -169,24 +208,66 @@ export function HiringPage() {
       setResponsibilities([])
       setPostNotice(true)
       setPostOpen(false)
+    } catch (err) {
+      setPostError(err instanceof Error ? err.message : 'Could not publish vacancy. Please try again.')
     } finally {
       setPosting(false)
     }
   }
 
   const handleOpenApply = (v: JobVacancy) => {
+    if (!isAuthenticated || !user) {
+      navigate('/login', {
+        state: buildLoginRedirectState(
+          `/hiring?apply=${encodeURIComponent(v.id)}`,
+          `Sign in or create a Talent account to apply for "${v.title}".`,
+          'contributor'
+        ),
+      })
+      return
+    }
+    if (v.id.startsWith('vac-')) {
+      setPageNotice(
+        'This is a sample vacancy preview. Live company vacancies accept real applications.'
+      )
+      return
+    }
+    setPageNotice(null)
+    setApplyError(null)
     setApplyingVacancy(v)
-    setAppName(user?.fullName ?? '')
-    setAppEmail(user?.email ?? '')
-    setAppPhone(user?.whatsappNumber ?? '')
-    setAppLocation(user ? `${user.city}, ${user.country}` : '')
+    setAppName(user.fullName ?? '')
+    setAppEmail(user.email ?? '')
+    setAppPhone(user.whatsappNumber ?? '')
+    setAppLocation(`${user.city}, ${user.country}`)
     setAppCover('')
     setAppSuccess(false)
   }
 
+  useEffect(() => {
+    if (loading || !isAuthenticated || !user) return
+    const action = searchParams.get('action')
+    const applyId = searchParams.get('apply')
+    if (action === 'post') {
+      setSearchParams({}, { replace: true })
+      handleOpenPost()
+      return
+    }
+    if (applyId) {
+      const match = vacancies.find((v) => v.id === applyId)
+      setSearchParams({}, { replace: true })
+      if (match) handleOpenApply(match)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, loading, isAuthenticated, user, vacancies])
+
   const handleSubmitApply = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!applyingVacancy || !appName.trim() || !appEmail.trim() || !appCover.trim()) return
+    if (!applyingVacancy) return
+    if (!appName.trim() || !appEmail.trim() || !appCover.trim()) {
+      setApplyError('Please complete your name, email, and application note.')
+      return
+    }
+    setApplyError(null)
     setSubmittingApp(true)
     try {
       await hiringService.applyToVacancy(applyingVacancy.id, {
@@ -203,25 +284,46 @@ export function HiringPage() {
         )
       )
       setAppSuccess(true)
+    } catch (err) {
+      setApplyError(err instanceof Error ? err.message : 'Could not submit application. Please try again.')
     } finally {
       setSubmittingApp(false)
     }
   }
 
   const handleOpenApplicants = async (v: JobVacancy) => {
+    setReviewError(null)
     setReviewingVacancy(v)
     setLoadingApps(true)
     try {
       const list = await hiringService.listApplications(v.id)
       setApplicants(list)
+    } catch (err) {
+      setApplicants([])
+      setReviewError(err instanceof Error ? err.message : 'Could not load applicants for this vacancy.')
     } finally {
       setLoadingApps(false)
     }
   }
 
   const handleUpdateStatus = async (appId: string, status: VacancyApplication['status']) => {
-    await hiringService.updateApplicationStatus(appId, status)
-    setApplicants((prev) => prev.map((a) => (a.id === appId ? { ...a, status } : a)))
+    setReviewError(null)
+    try {
+      await hiringService.updateApplicationStatus(appId, status)
+      setApplicants((prev) => prev.map((a) => (a.id === appId ? { ...a, status } : a)))
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Could not update applicant status.')
+    }
+  }
+
+  const handleDeleteVacancy = async (vacancyId: string) => {
+    setPageNotice(null)
+    try {
+      await hiringService.deleteVacancy(vacancyId)
+      setVacancies((prev) => prev.filter((item) => item.id !== vacancyId))
+    } catch (err) {
+      setPageNotice(err instanceof Error ? err.message : 'Could not delete this job vacancy.')
+    }
   }
 
   return (
@@ -265,6 +367,20 @@ export function HiringPage() {
       />
 
       <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
+        {pageNotice && (
+          <div className="mb-6 flex items-start justify-between gap-3 rounded-2xl border border-forest-900/15 bg-sand px-4 py-3 text-sm font-medium text-forest-900">
+            <span>{pageNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPageNotice(null)}
+              aria-label="Dismiss notice"
+              className="shrink-0 cursor-pointer text-forest-700 hover:text-forest-950"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {postNotice && (
           <div className="mb-6 flex items-center justify-between rounded-2xl border border-lime/50 bg-lime/20 px-4 py-3 text-sm font-medium text-forest-900">
             <span className="inline-flex items-center gap-2">
@@ -397,24 +513,28 @@ export function HiringPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest-900/10 pt-4">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenApplicants(v)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-forest-700 hover:text-forest-950"
-                      >
-                        <Users className="h-3.5 w-3.5" />
-                        {v.applicantCount} applicant{v.applicantCount === 1 ? '' : 's'} · Review
-                      </button>
+                      {canManageVacancy(v) ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenApplicants(v)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-forest-700 hover:text-forest-950"
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                          {v.applicantCount} applicant{v.applicantCount === 1 ? '' : 's'} · Review
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-forest-700/75">
+                          <Users className="h-3.5 w-3.5" />
+                          {v.applicantCount} applicant{v.applicantCount === 1 ? '' : 's'}
+                        </span>
+                      )}
                       <div className="flex items-center gap-2">
-                        {(!v.id.startsWith('vac-') || v.posterName === user?.fullName) && (
+                        {canManageVacancy(v) && (
                           <Button
                             size="sm"
                             variant="ghost"
                             aria-label="Delete job vacancy"
-                            onClick={async () => {
-                              await hiringService.deleteVacancy(v.id)
-                              setVacancies((prev) => prev.filter((item) => item.id !== v.id))
-                            }}
+                            onClick={() => handleDeleteVacancy(v.id)}
                             className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -445,6 +565,11 @@ export function HiringPage() {
           </DialogHeader>
 
           <form onSubmit={handleCreateVacancy} className="space-y-4 pt-2">
+            {postError && (
+              <div className="rounded-2xl border border-clay/30 bg-clay/10 p-3 text-xs font-medium text-clay">
+                {postError}
+              </div>
+            )}
             <div className="space-y-2">
               <Label>Hiring as</Label>
               <div className="grid grid-cols-2 gap-2.5">
@@ -735,6 +860,11 @@ export function HiringPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmitApply} className="space-y-3.5 pt-2">
+              {applyError && (
+                <div className="rounded-2xl border border-clay/30 bg-clay/10 p-3 text-xs font-medium text-clay">
+                  {applyError}
+                </div>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label>Full Name *</Label>
@@ -790,10 +920,13 @@ export function HiringPage() {
                       onChange={async (e) => {
                         const file = e.target.files?.[0]
                         if (!file) return
+                        setApplyError(null)
                         setUploadingCv(true)
                         try {
                           const res = await storageService.uploadFile(file, 'cvs')
                           setAppPortfolio(res.url)
+                        } catch (err) {
+                          setApplyError(err instanceof Error ? err.message : 'Could not upload CV file.')
                         } finally {
                           setUploadingCv(false)
                         }
@@ -828,6 +961,10 @@ export function HiringPage() {
           </DialogHeader>
           {loadingApps ? (
             <p className="py-6 text-center text-sm text-forest-700/70">Loading applicants...</p>
+          ) : reviewError ? (
+            <div className="rounded-2xl border border-clay/30 bg-clay/10 p-4 text-xs font-medium text-clay">
+              {reviewError}
+            </div>
           ) : applicants.length === 0 ? (
             <p className="py-6 text-center text-sm text-forest-700/70">
               No applications submitted yet for this vacancy.

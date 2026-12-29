@@ -1,5 +1,5 @@
 ﻿import { Award, BadgeCheck } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import personaAbenaImg from '@/assets/persona-abena.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateFeedback'
@@ -13,6 +13,7 @@ import { useProofOfWork } from '@/hooks/useQueries'
 
 export function ProofOfWorkPage() {
   const { isAuthenticated, user } = useAuth()
+  const navigate = useNavigate()
   const { data: records, isLoading, isError, refetch } = useProofOfWork()
 
   const isDemoAccount = user?.id === 'usr-kojo' || user?.id === 'con-kojo'
@@ -72,7 +73,7 @@ export function ProofOfWorkPage() {
             description="Complete a project milestone on Proof2Pay and receive client approval to earn your first verifiable certificate."
             actionLabel={user?.role === 'client' ? 'Post a Job with AI' : 'Browse Matching Jobs'}
             onAction={() => {
-              window.location.href = user?.role === 'client' ? '/client/ai-assistant' : '/opportunities'
+              navigate(user?.role === 'client' ? '/client/ai-assistant' : '/opportunities')
             }}
           />
         ) : (

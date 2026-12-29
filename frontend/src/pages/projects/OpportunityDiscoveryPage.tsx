@@ -1,5 +1,6 @@
-﻿import { useState } from 'react'
-import { CheckCircle2, Search, SlidersHorizontal } from 'lucide-react'
+﻿import { useEffect, useState } from 'react'
+import { CheckCircle2, Search, SlidersHorizontal, X } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import personaKojoImg from '@/assets/persona-kojo.jpg'
 import { PageHeroHeader } from '@/components/common/PageHeroHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateFeedback'
@@ -17,6 +18,7 @@ import {
 } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { useApplyToProject, useContributor, useProjects } from '@/hooks/useQueries'
+import { buildLoginRedirectState } from '@/lib/authRedirect'
 import { cn, formatCurrency } from '@/lib/utils'
 import type { Project, ServiceCategory } from '@/types'
 
@@ -53,6 +55,8 @@ function scoreProjectMatch(
 
 export function OpportunityDiscoveryPage() {
   const { isAuthenticated, user } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: myProfile } = useContributor(
     isAuthenticated && user?.role === 'contributor' ? user.id : '',
   )
@@ -71,6 +75,8 @@ export function OpportunityDiscoveryPage() {
   const [proposedBudget, setProposedBudget] = useState<number>(400)
   const [estimatedWeeks, setEstimatedWeeks] = useState<number>(4)
   const [appliedSuccess, setAppliedSuccess] = useState(false)
+  const [pageNotice, setPageNotice] = useState<string | null>(null)
+  const [applyError, setApplyError] = useState<string | null>(null)
 
   const { data: projects, isLoading, isError, refetch } = useProjects({
     search: search || undefined,
@@ -118,6 +124,30 @@ export function OpportunityDiscoveryPage() {
       : liveProjects
 
   const handleOpenApply = (project: Project) => {
+    if (!isAuthenticated || !user) {
+      navigate('/login', {
+        state: buildLoginRedirectState(
+          `/opportunities?apply=${encodeURIComponent(project.id)}`,
+          `Sign in or create a Talent account to apply for "${project.title}".`,
+          'contributor'
+        ),
+      })
+      return
+    }
+    if (user.role === 'client') {
+      setPageNotice(
+        'You are signed in with a Business account. Only Talent accounts can apply to jobs; use Post with AI to hire builders.'
+      )
+      return
+    }
+    if (project.id.startsWith('proj-')) {
+      setPageNotice(
+        'This card is a sample preview listing. Live business jobs posted on Proof2Pay accept real applications.'
+      )
+      return
+    }
+    setPageNotice(null)
+    setApplyError(null)
     setApplyingProject(project)
     setProposedBudget(project.budgetMin)
     setEstimatedWeeks(project.durationWeeks)
@@ -125,18 +155,40 @@ export function OpportunityDiscoveryPage() {
     setAppliedSuccess(false)
   }
 
+  useEffect(() => {
+    const applyId = searchParams.get('apply')
+    if (!applyId || !isAuthenticated || !user || isLoading) return
+    const match = liveProjects.find((p) => p.id === applyId && p.status === 'open')
+    if (match) {
+      setSearchParams({}, { replace: true })
+      handleOpenApply(match)
+    } else if (projects && projects.length > 0) {
+      setSearchParams({}, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, isAuthenticated, user, isLoading, projects])
+
   const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!applyingProject || coverNote.trim().length < 10) return
-    await applyMutation.mutateAsync({
-      projectId: applyingProject.id,
-      projectTitle: applyingProject.title,
-      clientBusiness: applyingProject.clientBusiness,
-      coverNote,
-      proposedBudget,
-      estimatedWeeks,
-    })
-    setAppliedSuccess(true)
+    if (!applyingProject) return
+    if (coverNote.trim().length < 10) {
+      setApplyError('Please write at least 10 characters explaining how you will deliver this job.')
+      return
+    }
+    setApplyError(null)
+    try {
+      await applyMutation.mutateAsync({
+        projectId: applyingProject.id,
+        projectTitle: applyingProject.title,
+        clientBusiness: applyingProject.clientBusiness,
+        coverNote: coverNote.trim(),
+        proposedBudget,
+        estimatedWeeks,
+      })
+      setAppliedSuccess(true)
+    } catch (err) {
+      setApplyError(err instanceof Error ? err.message : 'Could not submit application. Please try again.')
+    }
   }
 
   return (
@@ -186,6 +238,20 @@ export function OpportunityDiscoveryPage() {
       />
 
       <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
+        {pageNotice && (
+          <div className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-forest-900/15 bg-sand px-4 py-3 text-sm font-medium text-forest-900">
+            <span>{pageNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPageNotice(null)}
+              aria-label="Dismiss notice"
+              className="shrink-0 cursor-pointer text-forest-700 hover:text-forest-950"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {/* Personalized Feed Switcher (Best Matches vs All Available Jobs) */}
         {hasProfileSignals && !hasManualSearch && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest-900/10 bg-white px-4 py-3">
@@ -434,6 +500,11 @@ export function OpportunityDiscoveryPage() {
                   </div>
                 ) : (
                   <form onSubmit={handleSubmitApplication} className="space-y-4">
+                    {applyError && (
+                      <div className="rounded-2xl border border-clay/30 bg-clay/10 p-3 text-xs font-medium text-clay">
+                        {applyError}
+                      </div>
+                    )}
                     <div className="space-y-1.5">
                       <Label htmlFor="cover-note">How you will deliver this project</Label>
                       <Textarea

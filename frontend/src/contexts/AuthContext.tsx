@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { authService } from '@/services/authService'
 import type { LoginPayload, SignupPayload, User, UserRole } from '@/types'
 
@@ -34,7 +34,12 @@ function sanitizeAvatarUrl(url?: string): string | undefined {
 function getInitialUser(): User | null {
   try {
     const raw = localStorage.getItem(USER_STORAGE_KEY)
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY)
     if (!raw) return null
+    if (!token) {
+      localStorage.removeItem(USER_STORAGE_KEY)
+      return null
+    }
     const parsed = JSON.parse(raw) as User
     const cleanAvatar = sanitizeAvatarUrl(parsed.avatarUrl)
     if (cleanAvatar !== parsed.avatarUrl) {
@@ -51,6 +56,16 @@ function getInitialUser(): User | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(getInitialUser)
   const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    const handleExpired = () => {
+      localStorage.removeItem(USER_STORAGE_KEY)
+      localStorage.removeItem(TOKEN_STORAGE_KEY)
+      setUser(null)
+    }
+    window.addEventListener('p2p:session-expired', handleExpired)
+    return () => window.removeEventListener('p2p:session-expired', handleExpired)
+  }, [])
 
   const persistSession = (nextUser: User, token: string) => {
     const cleaned = { ...nextUser, avatarUrl: sanitizeAvatarUrl(nextUser.avatarUrl) }

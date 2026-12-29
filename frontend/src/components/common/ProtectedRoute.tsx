@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
+import { buildLoginRedirectState } from '@/lib/authRedirect'
 import type { UserRole } from '@/types'
 
 interface ProtectedRouteProps {
@@ -13,7 +14,20 @@ export function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
   const location = useLocation()
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" state={{ from: location }} replace />
+    const from = `${location.pathname}${location.search}${location.hash}`
+    const reason =
+      allowedRole === 'client'
+        ? 'Sign in with a Business account to access this section.'
+        : allowedRole === 'contributor'
+          ? 'Sign in with a Talent account to access this section.'
+          : 'Please sign in to continue.'
+    return (
+      <Navigate
+        to="/login"
+        state={buildLoginRedirectState(from, reason, allowedRole)}
+        replace
+      />
+    )
   }
 
   if (allowedRole && user.role !== allowedRole) {

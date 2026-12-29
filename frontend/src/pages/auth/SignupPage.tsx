@@ -26,7 +26,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
 import { matchWorkFields, type WorkFieldOption } from '@/data/workFields'
-import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
+import { resolvePostAuthPath, type AuthRedirectState } from '@/lib/authRedirect'
+import { promptGoogleSignIn } from '@/lib/googleAuth'
 import { cn } from '@/lib/utils'
 import { authService } from '@/services/authService'
 import { communicationService } from '@/services/communicationService'
@@ -48,8 +49,13 @@ type Step1Values = z.infer<typeof step1Schema>
 export function SignupPage() {
   const [searchParams] = useSearchParams()
   const location = useLocation()
-  const redirectGoogleUser = (location.state as { googleUser?: GoogleAccountResult } | null)?.googleUser
-  const initialRole = searchParams.get('role') === 'client' ? 'client' : 'contributor'
+  const authState = (location.state as AuthRedirectState | null) ?? null
+  const redirectGoogleUser = authState?.googleUser
+  const roleParam = searchParams.get('role')
+  const initialRole =
+    roleParam === 'client' || roleParam === 'contributor'
+      ? roleParam
+      : authState?.roleHint ?? 'contributor'
   const { signup, loginWithGoogle, isAuthenticated, user, updateUser } = useAuth()
   const navigate = useNavigate()
 
@@ -184,7 +190,7 @@ export function SignupPage() {
         })
         setStep(2)
       } else {
-        navigate('/client/dashboard')
+        navigate(resolvePostAuthPath(authState, 'client', '/client/dashboard'), { replace: true })
       }
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Google sign-in failed')
@@ -204,7 +210,7 @@ export function SignupPage() {
           businessName: accountType === 'company' ? businessName.trim() || `${values.fullName}'s Business` : values.fullName,
           displayAs: accountType === 'company' ? displayAs : 'personal',
         })
-        navigate('/client/dashboard')
+        navigate(resolvePostAuthPath(authState, 'client', '/client/dashboard'), { replace: true })
       } catch (err) {
         setServerError(err instanceof Error ? err.message : 'Signup failed')
       }
@@ -299,7 +305,9 @@ export function SignupPage() {
         }
       }
 
-      navigate(`/contributors/${targetUserId}`)
+      navigate(resolvePostAuthPath(authState, 'contributor', `/contributors/${targetUserId}`), {
+        replace: true,
+      })
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Could not complete signup')
     } finally {
@@ -342,6 +350,15 @@ export function SignupPage() {
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {authState?.reason && (
+          <div className="rounded-2xl border border-forest-900/15 bg-sand p-3.5 text-xs text-forest-900">
+            <p className="font-semibold text-forest-950">{authState.reason}</p>
+            <p className="mt-0.5 text-forest-700/80">
+              Finish creating your account and we will take you straight back where you left off.
+            </p>
+          </div>
+        )}
+
         {serverError && (
           <div className="rounded-2xl border border-clay/30 bg-clay/10 p-3.5 text-xs font-medium text-clay">
             {serverError}
@@ -827,7 +844,11 @@ export function SignupPage() {
 
         <p className="text-center text-sm text-forest-700/80">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-forest-900 underline decoration-lime decoration-2 underline-offset-4">
+          <Link
+            to="/login"
+            state={authState ?? undefined}
+            className="font-semibold text-forest-900 underline decoration-lime decoration-2 underline-offset-4"
+          >
             Sign in
           </Link>
         </p>

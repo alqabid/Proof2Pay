@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Eyebrow } from '@/components/common/SectionHeading'
 import { GoogleIcon } from '@/components/common/SocialIcons'
@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/primitives'
 import { useAuth } from '@/contexts/AuthContext'
+import { resolvePostAuthPath, type AuthRedirectState } from '@/lib/authRedirect'
 import { env } from '@/lib/env'
 import { promptGoogleSignIn, type GoogleAccountResult } from '@/lib/googleAuth'
 
@@ -24,6 +25,8 @@ type LoginValues = z.infer<typeof loginSchema>
 export function LoginPage() {
   const { login, loginWithGoogle, switchDemoRole } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const authState = (location.state as AuthRedirectState | null) ?? null
   const [serverError, setServerError] = useState<string | null>(null)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [pendingGoogleUser, setPendingGoogleUser] = useState<GoogleAccountResult | null>(null)
@@ -41,7 +44,7 @@ export function LoginPage() {
     setServerError(null)
     try {
       const user = await login(values)
-      navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+      navigate(resolvePostAuthPath(authState, user.role), { replace: true })
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Sign in failed')
     }
@@ -49,7 +52,7 @@ export function LoginPage() {
 
   const handleDemo = async (role: 'client' | 'contributor') => {
     const user = await switchDemoRole(role)
-    navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+    navigate(resolvePostAuthPath(authState, user.role), { replace: true })
   }
 
   return (
@@ -65,6 +68,20 @@ export function LoginPage() {
       </CardHeader>
 
       <CardContent className="space-y-5">
+        {authState?.reason && (
+          <div className="flex items-start gap-3 rounded-2xl border border-forest-900/15 bg-sand p-3.5 text-xs text-forest-900">
+            <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-forest-900 text-lime">
+              <Lock className="h-3 w-3" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="font-semibold text-forest-950">{authState.reason}</p>
+              <p className="text-forest-700/80">
+                New here? Click Create an account below and we will bring you right back afterward.
+              </p>
+            </div>
+          </div>
+        )}
+
         {serverError && (
           <div className="rounded-2xl border border-clay/30 bg-clay/10 p-3.5 text-xs font-medium text-clay">
             {serverError}
@@ -97,7 +114,7 @@ export function LoginPage() {
               className="mt-3 w-full"
               onClick={() =>
                 navigate('/signup', {
-                  state: { googleUser: pendingGoogleUser },
+                  state: { ...authState, googleUser: pendingGoogleUser },
                 })
               }
             >
@@ -124,16 +141,16 @@ export function LoginPage() {
                   email: googleUser.email,
                   fullName: googleUser.fullName,
                   accessToken: googleUser.accessToken,
-                  role: 'contributor',
+                  role: authState?.roleHint ?? 'contributor',
                   createIfMissing: false,
                 })
-                navigate(user.role === 'client' ? '/client/dashboard' : '/contributor/dashboard')
+                navigate(resolvePostAuthPath(authState, user.role), { replace: true })
               } catch (err) {
                 const status = (err as { status?: number })?.status
                 if (status === 404) {
                   setPendingGoogleUser(googleUser)
                   setTimeout(() => {
-                    navigate('/signup', { state: { googleUser } })
+                    navigate('/signup', { state: { ...authState, googleUser } })
                   }, 900)
                 } else {
                   throw err
@@ -236,7 +253,11 @@ export function LoginPage() {
 
         <p className="text-center text-sm text-forest-700/80">
           New to Proof2Pay?{' '}
-          <Link to="/signup" className="font-semibold text-forest-900 underline decoration-lime decoration-2 underline-offset-4">
+          <Link
+            to="/signup"
+            state={authState ?? undefined}
+            className="font-semibold text-forest-900 underline decoration-lime decoration-2 underline-offset-4"
+          >
             Create an account
           </Link>
         </p>

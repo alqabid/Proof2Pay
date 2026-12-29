@@ -1,7 +1,7 @@
 ﻿import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Award, Camera, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Globe, GraduationCap, Image as ImageIcon, Loader2, Lock, MapPin, RotateCcw, Star, Upload } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Eyebrow } from '@/components/common/SectionHeading'
 import { GitHubIcon, SOCIAL_PLATFORMS } from '@/components/common/SocialIcons'
@@ -11,6 +11,7 @@ import { ProofOfWorkCard } from '@/components/profiles/ProofOfWorkCard'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useContributor } from '@/hooks/useQueries'
+import { buildLoginRedirectState } from '@/lib/authRedirect'
 import { formatDate } from '@/lib/utils'
 import { communicationService } from '@/services/communicationService'
 import { contributorService } from '@/services/contributorService'
@@ -25,6 +26,7 @@ const COVER_PRESETS = [
 
 export function ContributorProfilePage() {
   const { id = 'con-kojo' } = useParams()
+  const routerLocation = useLocation()
   const { isAuthenticated, user, updateUser } = useAuth()
   const queryClient = useQueryClient()
   const { data: contributor, isLoading, isError } = useContributor(id)
@@ -376,6 +378,10 @@ export function ContributorProfilePage() {
                     {!isAuthenticated && (
                       <Link
                         to="/login"
+                        state={buildLoginRedirectState(
+                          routerLocation.pathname,
+                          `Sign in to view ${contributor.fullName}'s direct contact details.`
+                        )}
                         className="inline-flex items-center gap-1.5 rounded-full border border-lime/40 bg-lime/15 px-3 py-1.5 text-xs font-semibold text-lime transition hover:bg-lime hover:text-forest-950"
                       >
                         <Lock className="h-3.5 w-3.5" />
@@ -533,6 +539,10 @@ export function ContributorProfilePage() {
                 ) : (
                   <Link
                     to="/login"
+                    state={buildLoginRedirectState(
+                      routerLocation.pathname,
+                      `Sign in to read ${contributor.fullName}'s full CV.`
+                    )}
                     className="inline-flex items-center gap-1.5 rounded-full border border-forest-900/15 bg-white/80 px-4 py-1.5 text-xs font-semibold text-forest-900 transition hover:bg-white"
                   >
                     <Lock className="h-3.5 w-3.5" />

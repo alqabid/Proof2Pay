@@ -34,6 +34,8 @@ import { Reveal } from '@/components/motion/Reveal'
 import { ProofOfWorkCard } from '@/components/profiles/ProofOfWorkCard'
 import { ProjectCard } from '@/components/projects/ProjectCard'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/AuthContext'
+import { buildLoginRedirectState } from '@/lib/authRedirect'
 import { useProjects, useProofOfWork } from '@/hooks/useQueries'
 import { cn } from '@/lib/utils'
 
@@ -87,6 +89,7 @@ const SERVICES = [
 
 export function LandingPage() {
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
   const { data: projects } = useProjects()
   const { data: powRecords } = useProofOfWork()
   const [scene, setScene] = useState(0)
@@ -623,7 +626,23 @@ export function LandingPage() {
         <FadedCarouselRow className="mt-10">
           {projects?.slice(0, 6).map((project, i) => (
             <Reveal key={project.id} delay={i * 90} className="w-[86vw] max-w-[380px] shrink-0 snap-center sm:w-[370px]">
-              <ProjectCard project={project} onViewDetails={() => navigate('/opportunities')} onApply={() => navigate('/opportunities')} />
+              <ProjectCard
+                project={project}
+                onViewDetails={() => navigate('/opportunities')}
+                onApply={() => {
+                  if (!isAuthenticated) {
+                    navigate('/login', {
+                      state: buildLoginRedirectState(
+                        `/opportunities?apply=${encodeURIComponent(project.id)}`,
+                        `Sign in or create a Talent account to apply for "${project.title}".`,
+                        'contributor'
+                      ),
+                    })
+                    return
+                  }
+                  navigate(`/opportunities?apply=${encodeURIComponent(project.id)}`)
+                }}
+              />
             </Reveal>
           ))}
         </FadedCarouselRow>

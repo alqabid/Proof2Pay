@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,6 +38,12 @@ import {
   useAIChatMessage,
   useCreateProject,
 } from '@/hooks/useQueries'
+import {
+  buildLoginRedirectState,
+  clearPendingAiDraft,
+  loadPendingAiDraft,
+  savePendingAiDraft,
+} from '@/lib/authRedirect'
 import { cn, formatCurrency } from '@/lib/utils'
 import { projectService } from '@/services/projectService'
 import type { AIChatAttachment, AIChatMessage, AIProjectAnalysisResponse, Project, ProjectTrack, ServiceCategory } from '@/types'
@@ -297,7 +303,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [previewTimestamp] = useState(() => new Date().toISOString())
 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
-  const [authPromptOpen, setAuthPromptOpen] = useState(false)
+  const [draftRestoredNotice, setDraftRestoredNotice] = useState(false)
+  const [publishError, setPublishError] = useState<string | null>(null)
   const [showTapTemplates, setShowTapTemplates] = useState(false)
   const [showPreviewModal, setShowPreviewModal] = useState(false)
   const [expandedTrackIds, setExpandedTrackIds] = useState<string[]>([])
@@ -343,6 +350,31 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [publishedSuccess, setPublishedSuccess] = useState(false)
 
   const firstName = user?.fullName?.split(' ')[0] || 'there'
+
+  useEffect(() => {
+    const saved = loadPendingAiDraft()
+    if (!saved) return
+    clearPendingAiDraft()
+    setMode(saved.mode)
+    setCategory(saved.category)
+    setTitle(saved.title)
+    setOverview(saved.overview)
+    setServices(saved.services)
+    setSkills(saved.skills)
+    setDeliverables(saved.deliverables)
+    setBudgetMin(saved.budgetMin)
+    setBudgetMax(saved.budgetMax)
+    setDurationWeeks(saved.durationWeeks)
+    setCountry(saved.country)
+    setCurrency(saved.currency)
+    setPostAs(saved.postAs)
+    setCustomCompanyName(saved.customCompanyName)
+    setEditableTracks(saved.editableTracks)
+    setSelectedTrackIds(saved.selectedTrackIds)
+    setChatMessages(saved.chatMessages)
+    setDescription(saved.description)
+    setDraftRestoredNotice(true)
+  }, [])
 
   const handleVoicePitch = () => {
     if (listening && recognitionRef.current) {
@@ -540,13 +572,51 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   }
 
   const handlePublish = async () => {
-    if (!title.trim() && editableTracks.length === 0) return
-    if (postAs === 'company' && !customCompanyName.trim()) return
-    if (!isAuthenticated) {
-      setAuthPromptOpen(true)
+    setPublishError(null)
+    if (!title.trim() && editableTracks.length === 0) {
+      setPublishError('Draft a job brief or describe what you need before publishing.')
       return
     }
-    setAuthPromptOpen(false)
+    if (postAs === 'company' && !customCompanyName.trim()) {
+      setPublishError('Enter your company name before publishing as a company.')
+      return
+    }
+    if (!isAuthenticated) {
+      savePendingAiDraft({
+        mode,
+        category,
+        title,
+        overview,
+        services,
+        skills,
+        deliverables,
+        budgetMin,
+        budgetMax,
+        durationWeeks,
+        country,
+        currency,
+        postAs,
+        customCompanyName,
+        editableTracks,
+        selectedTrackIds,
+        chatMessages,
+        description,
+      })
+      navigate('/login', {
+        state: buildLoginRedirectState(
+          '/client/ai-assistant',
+          'Sign in or create a Business account to publish your job brief. Your draft has been saved.',
+          'client'
+        ),
+      })
+      return
+    }
+    if (user && user.role !== 'client' && (user.role as string) !== 'admin') {
+      setPublishError(
+        'Only Business accounts can publish jobs. Sign in with a Business account to post this brief.'
+      )
+      return
+    }
 
     const activeTracks = editableTracks.filter((t) => selectedTrackIds.includes(t.trackId))
     if (mode === 'ai' && activeTracks.length >= 1) {
@@ -576,34 +646,42 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           })),
         )
         setPublishedSuccess(true)
+        setDraftRestoredNotice(false)
+      } catch (err) {
+        setPublishError(err instanceof Error ? err.message : 'Could not publish your jobs. Please try again.')
       } finally {
         setPublishingBatch(false)
       }
       return
     }
 
-    await createProjectMutation.mutateAsync({
-      clientId: user?.id || 'usr-mensah',
-      clientName: user?.fullName || 'Kwame Mensah',
-      clientBusiness: resolvedBusinessHeader,
-      clientAvatarUrl: user?.avatarUrl,
-      title: title.trim(),
-      overview: overview.trim() || `Looking for support with ${services.join(', ') || title}.`,
-      businessContext: description || overview,
-      problemStatement: analysis?.identifiedProblem || overview,
-      category,
-      services: services.length ? services : [title],
-      requiredSkills: skills,
-      deliverables: deliverables.length ? deliverables : ['Completed work approved by client'],
-      budgetMin,
-      budgetMax,
-      currency,
-      durationWeeks,
-      location: `${user?.city || 'Accra'}, ${country} (Remote)`,
-      status: 'open',
-      aiGenerated: mode === 'ai' && Boolean(analysis),
-    })
-    setPublishedSuccess(true)
+    try {
+      await createProjectMutation.mutateAsync({
+        clientId: user?.id || 'usr-mensah',
+        clientName: user?.fullName || 'Kwame Mensah',
+        clientBusiness: resolvedBusinessHeader,
+        clientAvatarUrl: user?.avatarUrl,
+        title: title.trim(),
+        overview: overview.trim() || `Looking for support with ${services.join(', ') || title}.`,
+        businessContext: description || overview,
+        problemStatement: analysis?.identifiedProblem || overview,
+        category,
+        services: services.length ? services : [title],
+        requiredSkills: skills,
+        deliverables: deliverables.length ? deliverables : ['Completed work approved by client'],
+        budgetMin,
+        budgetMax,
+        currency,
+        durationWeeks,
+        location: `${user?.city || 'Accra'}, ${country} (Remote)`,
+        status: 'open',
+        aiGenerated: mode === 'ai' && Boolean(analysis),
+      })
+      setPublishedSuccess(true)
+      setDraftRestoredNotice(false)
+    } catch (err) {
+      setPublishError(err instanceof Error ? err.message : 'Could not publish your job. Please try again.')
+    }
   }
 
   const singleTrackPreview =
@@ -1083,24 +1161,31 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 </div>
               )}
 
-              {authPromptOpen && (
-                <div className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-forest-900/15 bg-sand p-4 sm:flex-row sm:items-center">
-                  <div>
-                    <p className="font-display text-sm font-semibold text-forest-900">
-                      Your job brief is ready to publish!
-                    </p>
-                    <p className="text-xs text-forest-700">
-                      Sign in or create a free Business account so talent can apply.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => navigate('/login')}>
-                      Sign In
-                    </Button>
-                    <Button size="sm" onClick={() => navigate('/signup?role=client')}>
-                      Create Account <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+              {draftRestoredNotice && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-forest-900/15 bg-sand px-4 py-3 text-xs font-medium text-forest-900">
+                  <span>Your saved job brief draft has been restored. Review and publish whenever you are ready.</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss restored notice"
+                    onClick={() => setDraftRestoredNotice(false)}
+                    className="shrink-0 cursor-pointer text-forest-700 hover:text-forest-950"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              {publishError && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-clay/30 bg-clay/10 px-4 py-3 text-xs font-medium text-clay">
+                  <span>{publishError}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss error"
+                    onClick={() => setPublishError(null)}
+                    className="shrink-0 cursor-pointer text-clay hover:text-forest-950"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
               )}
 
