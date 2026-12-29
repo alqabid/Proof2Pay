@@ -165,6 +165,121 @@ const WELCOME_CHIPS = [
   'I want to grow my business',
 ]
 
+function renderInlineMarkdown(line: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = []
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|`[^`]+`)/g
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  let keyIdx = 0
+
+  while ((match = pattern.exec(line)) !== null) {
+    if (match.index > lastIndex) {
+      const plain = line.slice(lastIndex, match.index).replace(/\*\*/g, '')
+      nodes.push(plain)
+    }
+    const token = match[0]
+    if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push(
+        <strong key={keyIdx++} className="font-semibold text-forest-950">
+          {token.slice(2, -2)}
+        </strong>
+      )
+    } else if (token.startsWith('__') && token.endsWith('__')) {
+      nodes.push(
+        <strong key={keyIdx++} className="font-semibold text-forest-950">
+          {token.slice(2, -2)}
+        </strong>
+      )
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      nodes.push(<em key={keyIdx++}>{token.slice(1, -1)}</em>)
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push(
+        <code key={keyIdx++} className="rounded bg-forest-900/8 px-1 py-0.5 text-[12px]">
+          {token.slice(1, -1)}
+        </code>
+      )
+    }
+    lastIndex = pattern.lastIndex
+  }
+
+  if (lastIndex < line.length) {
+    nodes.push(line.slice(lastIndex).replace(/\*\*/g, ''))
+  }
+  return nodes
+}
+
+function FormattedChatText({ text }: { text: string }) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const blocks: Array<
+    | { kind: 'p'; content: string }
+    | { kind: 'h'; content: string }
+    | { kind: 'ul'; items: string[] }
+    | { kind: 'ol'; items: string[] }
+  > = []
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    if (!trimmed) continue
+
+    const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/)
+    const bulletMatch = trimmed.match(/^(?:[*-]|•)\s+(.+)$/)
+    const orderedMatch = trimmed.match(/^\d+[.)]\s+(.+)$/)
+
+    if (headingMatch) {
+      blocks.push({ kind: 'h', content: headingMatch[1] })
+    } else if (bulletMatch) {
+      const last = blocks[blocks.length - 1]
+      if (last && last.kind === 'ul') {
+        last.items.push(bulletMatch[1])
+      } else {
+        blocks.push({ kind: 'ul', items: [bulletMatch[1]] })
+      }
+    } else if (orderedMatch) {
+      const last = blocks[blocks.length - 1]
+      if (last && last.kind === 'ol') {
+        last.items.push(orderedMatch[1])
+      } else {
+        blocks.push({ kind: 'ol', items: [orderedMatch[1]] })
+      }
+    } else {
+      blocks.push({ kind: 'p', content: trimmed })
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {blocks.map((block, idx) => {
+        if (block.kind === 'h') {
+          return (
+            <p key={idx} className="font-semibold text-forest-950">
+              {renderInlineMarkdown(block.content)}
+            </p>
+          )
+        }
+        if (block.kind === 'ul') {
+          return (
+            <ul key={idx} className="my-1 list-disc space-y-1 pl-4">
+              {block.items.map((item, i) => (
+                <li key={i}>{renderInlineMarkdown(item)}</li>
+              ))}
+            </ul>
+          )
+        }
+        if (block.kind === 'ol') {
+          return (
+            <ol key={idx} className="my-1 list-decimal space-y-1 pl-5">
+              {block.items.map((item, i) => (
+                <li key={i}>{renderInlineMarkdown(item)}</li>
+              ))}
+            </ol>
+          )
+        }
+        return <p key={idx}>{renderInlineMarkdown(block.content)}</p>
+      })}
+    </div>
+  )
+}
+
 const BUDGET_PRESETS = [
   { label: '$100 - $250', min: 100, max: 250 },
   { label: '$250 - $500', min: 250, max: 500 },
@@ -535,7 +650,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
       )}
     >
       {/* Clean Two-Pane AI Workspace Frame */}
-      <div className="rounded-[32px] border border-forest-900/10 bg-[#f3f2ee] p-3 sm:p-5">
+      <div className="overflow-hidden rounded-[32px] border border-forest-900/10 bg-[#f3f2ee] p-3 sm:p-5">
         <div className="grid gap-4 lg:grid-cols-[54px_300px_1fr] xl:grid-cols-[56px_320px_1fr]">
           {/* 1. LEFT SLIM ICON RAIL */}
           <aside className="hidden flex-col items-center justify-between py-2 lg:flex">
@@ -600,7 +715,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </aside>
 
           {/* 2. MIDDLE COLUMN: GENERATED JOB BRIEFS / SPLIT BRANCHES */}
-          <aside className="order-2 flex flex-col gap-4 lg:order-none">
+          <aside className="order-2 flex min-w-0 flex-col gap-4 lg:order-none">
             <div className="flex items-center justify-between px-1 pt-1">
               <div>
                 <h2 className="font-display text-xl font-bold text-forest-950">Your Job Briefs</h2>
@@ -905,9 +1020,9 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
           </aside>
 
           {/* 3. RIGHT MAIN WORKSPACE CARD */}
-          <main className="order-1 flex min-h-[680px] flex-col justify-between rounded-[28px] border border-forest-900/10 bg-white p-5 sm:p-7 lg:order-none">
+          <main className="order-1 flex min-h-[680px] min-w-0 flex-col justify-between overflow-hidden rounded-[28px] border border-forest-900/10 bg-white p-5 sm:p-7 lg:order-none">
             {/* Top Bar */}
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center justify-between gap-3 border-b border-forest-900/8 pb-4">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-[11px] font-semibold text-forest-900">
@@ -1352,7 +1467,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                             >
                               <div
                                 className={cn(
-                                  'max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed',
+                                  'max-w-[88%] break-words rounded-2xl px-4 py-3 text-sm leading-relaxed',
                                   msg.role === 'user'
                                     ? 'bg-forest-900 text-white'
                                     : 'border border-forest-900/10 bg-[#f6f5f1] text-forest-950'
@@ -1383,7 +1498,11 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                     <span>{msg.attachmentName}</span>
                                   </div>
                                 )}
-                                {msg.content}
+                                {msg.role === 'assistant' ? (
+                                  <FormattedChatText text={msg.content} />
+                                ) : (
+                                  <span className="whitespace-pre-line">{msg.content}</span>
+                                )}
                               </div>
 
                               {isLatestAssistant &&
@@ -1482,36 +1601,14 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       </div>
                     )}
 
-                    {/* Voice Listening Banner */}
-                    {listening && (
-                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-forest-900/15 bg-forest-950 px-4 py-3 text-xs text-white">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-4 items-end gap-0.5">
-                            <span className="h-2 w-1 animate-pulse rounded-full bg-lime" />
-                            <span className="h-4 w-1 animate-bounce rounded-full bg-lime" />
-                            <span className="h-3 w-1 animate-pulse rounded-full bg-lime" />
-                          </span>
-                          <span className="font-semibold text-lime">Listening...</span>
-                          <span className="truncate text-white/75">
-                            {interimVoice || 'Speak naturally about your business need; tap again when finished.'}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleVoicePitch}
-                          className="cursor-pointer rounded-full bg-lime px-3 py-1 text-[11px] font-semibold text-forest-950"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    )}
+                    {/* Voice Listening Banner lives above composer to prevent chat shifts */}
                   </div>
                 )}
               </div>
             </div>
 
             {/* Bottom 4 Action Cards + Rounded Chat Input Bar */}
-            <div className="mt-6 space-y-3 pt-4">
+            <div className="mt-6 min-w-0 space-y-3 pt-4">
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <button
                   type="button"
@@ -1639,6 +1736,30 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Stable Voice Listening Banner (width locked, never shifts layout) */}
+              {listening && (
+                <div className="flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-forest-900/15 bg-forest-950 px-4 py-2.5 text-xs text-white">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+                    <span className="flex h-4 shrink-0 items-center gap-0.5">
+                      <span className="h-2 w-1 animate-pulse rounded-full bg-lime" />
+                      <span className="h-3.5 w-1 animate-pulse rounded-full bg-lime [animation-delay:150ms]" />
+                      <span className="h-2.5 w-1 animate-pulse rounded-full bg-lime [animation-delay:300ms]" />
+                    </span>
+                    <span className="shrink-0 font-semibold text-lime">Listening...</span>
+                    <span className="min-w-0 flex-1 truncate text-white/75">
+                      {interimVoice || 'Speak naturally; tap Done when finished.'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleVoicePitch}
+                    className="shrink-0 cursor-pointer rounded-full bg-lime px-3 py-1 text-[11px] font-semibold text-forest-950"
+                  >
+                    Done
+                  </button>
                 </div>
               )}
 

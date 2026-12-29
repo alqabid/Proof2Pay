@@ -261,7 +261,8 @@ class AIClientService:
             "8. For work/business advice questions -> intent='business_advice', should_generate_brief=false, give sharp practical advice.\n"
             "9. For off-topic requests outside work/jobs/business (sports, jokes, weather, gossip, trivia, dating): acknowledge lightly in 1 short sentence, then politely explain that because your function on Proof2Pay is strictly work and business support you cannot go further on that topic, and invite them back with a task or business need (intent='off_topic', should_generate_brief=false).\n"
             "10. NEVER use em-dashes in any text.\n"
-            "11. Allowed category values: 'Technology & Software', 'Graphic Design & Creative', 'Digital Marketing', 'Business & Professional', 'Writing & Communication'.\n\n"
+            "11. Formatting: write clean, concise replies using short paragraphs or simple numbered/bulleted lines. Avoid decorative asterisks or cluttered markdown symbols; use **bold** sparingly only for key labels.\n"
+            "12. Allowed category values: 'Technology & Software', 'Graphic Design & Creative', 'Digital Marketing', 'Business & Professional', 'Writing & Communication'.\n\n"
             "Return ONLY valid JSON with this exact schema:\n"
             "{\n"
             '  "intent": "greeting" | "discovery" | "platform_help" | "business_advice" | "off_topic" | "project_brief" | "refinement",\n'
