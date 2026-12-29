@@ -1,9 +1,14 @@
+import base64
 import json
+import logging
 import re
 import time
 
+from fastapi import HTTPException, status
 import httpx
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger("proof2pay.ai")
 
 from app.core.config import get_settings
 from app.models.ai import AIRequest, AIResponse
@@ -205,36 +210,58 @@ class AIClientService:
         )
 
     @staticmethod
-    def _chat_llm_prompt(payload: AIChatRequestIn) -> str:
-        history_lines = "\n".join(
-            f"{m.role.upper()}: {m.content}" for m in payload.history[-14:]
-        )
+    def _parse_llm_json(raw_text: str) -> dict:
+        cleaned = (raw_text or "").strip()
+        if cleaned.startswith("```"):
+            cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+            cleaned = re.sub(r"\s*```$", "", cleaned)
+            cleaned = cleaned.strip()
+        try:
+            return json.loads(cleaned)
+        except json.JSONDecodeError:
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if start != -1 and end > start:
+                return json.loads(cleaned[start : end + 1])
+            raise
+
+    @staticmethod
+    def _decode_valid_attachment_b64(attachment) -> str:
+        raw = attachment.data_base64.strip()
+        if raw.startswith("data:") and ";base64," in raw:
+            raw = raw.split(";base64,", 1)[1].strip()
+        try:
+            decoded = base64.b64decode(raw, validate=True)
+        except Exception as exc:
+            raise ValueError("Invalid base64 attachment data.") from exc
+        if len(decoded) > 4 * 1024 * 1024:
+            raise ValueError("Attachment exceeds the 4 MB limit.")
+        if not decoded:
+            raise ValueError("Attachment is empty.")
+        return base64.b64encode(decoded).decode("ascii")
+
+    @staticmethod
+    def _chat_system_instruction(payload: AIChatRequestIn) -> str:
         return (
             "You are Proof2Pay's intelligent Work & Business Specialist assistant for African businesses, creators, and individuals.\n"
             f"Market Country: {payload.country}\n"
             f"Preferred Currency: {payload.currency or 'USD'}\n"
-            f"Has Active Brief: {bool(payload.current_analysis_id)}\n\n"
             "Core Rules:\n"
             "1. You understand ALL types of work: graphic design (flyers, posters, banners, logos, packaging, pitch decks), "
             "video/photo/audio, writing/proposals/translation/CVs, web/mobile/software/bots/bug fixes, marketing/ads/SEO, "
             "bookkeeping/data/Excel, virtual assistance/research, 3D/CAD/architecture, events, fashion, and full business strategy.\n"
-            "2. SCOPE PROPORTIONALLY! This is critical:\n"
-            "   - If someone asks for ONE focused deliverable (for example, 'I want a campaign flyer' or 'translate a PDF' or 'edit a reel'), "
-            "create EXACTLY 1 focused job track with realistic pricing (e.g. $25-$80 and 1 week for a flyer) and deliverable-specific skills. "
-            "NEVER inflate a flyer request into a full company rebrand or website bundle!\n"
-            "   - If someone pitches a multi-discipline goal (e.g. 'I need a logo, website, and social media ads'), split it into separate specialist project_tracks "
-            "so each specialist focuses on their own craft.\n"
-            "3. For greetings ('hi', 'hello'), reply warmly and invite them to describe any job, task, or business goal (should_generate_brief=false).\n"
-            "4. For platform questions (escrow, Paystack, fees, split jobs), explain clearly (intent='platform_help', should_generate_brief=false).\n"
-            "5. For business/work advice questions (e.g. 'What makes a good campaign flyer?', 'How much should a logo cost?'), "
-            "give genuinely smart, concise, actionable advice (intent='business_advice', should_generate_brief=false) and offer to draft a brief.\n"
-            "6. For questions or requests NOT related to work, jobs, freelancing, or business (sports scores, jokes, weather, gossip, trivia, dating, etc.): "
-            "acknowledge lightly in 1 short sentence, then politely state that because your function on Proof2Pay is strictly work and business support, "
-            "you cannot go further on that topic, and invite them to come back with a job, project, or business need (intent='off_topic', should_generate_brief=false).\n"
-            "7. NEVER use em-dashes in any text.\n"
-            "8. Allowed category values: 'Technology & Software', 'Graphic Design & Creative', 'Digital Marketing', 'Business & Professional', 'Writing & Communication'.\n\n"
-            f"Conversation history:\n{history_lines or '(none)'}\n\n"
-            f"Latest USER message: {payload.message}\n\n"
+            "2. SCOPE PROPORTIONALLY:\n"
+            "   - One focused deliverable (e.g. 'I want a campaign flyer', 'translate a PDF', 'edit a reel') -> EXACTLY 1 focused job track with realistic pricing (e.g. $25-$80 and 1 week for a flyer). NEVER inflate it into a rebrand or website bundle.\n"
+            "   - Multi-discipline goals (e.g. logo + website + ads) -> split into separate specialist project_tracks.\n"
+            "3. STATE-AWARE EDITING: When the user's current_tracks are supplied in the message, preserve existing cards and all manual user edits (titles, budgets, weeks, included flags). Change ONLY what the user asked to modify! For questions, advice, greetings, or off-topic replies, return should_generate_brief=false and brief=null so existing cards remain untouched.\n"
+            "4. CONSULT NATURALLY: Ask at most 1 or 2 crisp, practical follow-up questions directly in reply with 2 to 3 one-tap suggested_replies chips.\n"
+            "5. MULTIMODAL AWARENESS: When an image or PDF attachment is included, briefly note what you see and tailor the job scope, deliverables, and skills directly to that reference.\n"
+            "6. For greetings -> intent='greeting', should_generate_brief=false.\n"
+            "7. For platform questions (escrow, Paystack, fees, split jobs) -> intent='platform_help', should_generate_brief=false.\n"
+            "8. For work/business advice questions -> intent='business_advice', should_generate_brief=false, give sharp practical advice.\n"
+            "9. For off-topic requests outside work/jobs/business (sports, jokes, weather, gossip, trivia, dating): acknowledge lightly in 1 short sentence, then politely explain that because your function on Proof2Pay is strictly work and business support you cannot go further on that topic, and invite them back with a task or business need (intent='off_topic', should_generate_brief=false).\n"
+            "10. NEVER use em-dashes in any text.\n"
+            "11. Allowed category values: 'Technology & Software', 'Graphic Design & Creative', 'Digital Marketing', 'Business & Professional', 'Writing & Communication'.\n\n"
             "Return ONLY valid JSON with this exact schema:\n"
             "{\n"
             '  "intent": "greeting" | "discovery" | "platform_help" | "business_advice" | "off_topic" | "project_brief" | "refinement",\n'
@@ -254,21 +281,107 @@ class AIClientService:
             '    "duration_min": number,\n'
             '    "duration_max": number,\n'
             '    "project_tracks": [\n'
-            '      {\n'
-            '        "category": string,\n'
-            '        "title": string,\n'
-            '        "overview": string,\n'
-            '        "services": [string],\n'
-            '        "required_skills": [string],\n'
-            '        "deliverables": [string],\n'
-            '        "budget_min": number,\n'
-            '        "budget_max": number,\n'
-            '        "duration_weeks": number,\n'
-            '        "why_separate": string\n'
-            '      }\n'
+            '      {"category": string, "title": string, "overview": string, "services": [string], "required_skills": [string], "deliverables": [string], "budget_min": number, "budget_max": number, "duration_weeks": number, "why_separate": string}\n'
             '    ]\n'
             '  }\n'
             "}"
+        )
+
+    @staticmethod
+    def _build_gemini_contents(
+        payload: AIChatRequestIn, attachment_b64: str | None = None
+    ) -> list[dict]:
+        contents: list[dict] = []
+        for turn in payload.history[-14:]:
+            role = "model" if turn.role == "assistant" else "user"
+            contents.append({"role": role, "parts": [{"text": turn.content}]})
+
+        text_parts = [f"User message: {payload.message}"]
+        if payload.current_tracks:
+            compact_tracks = [
+                {
+                    "track_id": t.track_id,
+                    "category": t.category,
+                    "title": t.title,
+                    "services": t.services,
+                    "deliverables": t.deliverables,
+                    "budget_min": t.budget_min,
+                    "budget_max": t.budget_max,
+                    "duration_weeks": t.duration_weeks,
+                    "included": t.included,
+                }
+                for t in payload.current_tracks
+            ]
+            text_parts.append(
+                "Current job brief cards in the left panel (preserve manual edits unless the user asked to change them):\n"
+                + json.dumps(compact_tracks)
+            )
+        if payload.attachment:
+            text_parts.append(
+                f"Attached reference file: {payload.attachment.filename} ({payload.attachment.mime_type})."
+            )
+
+        user_parts: list[dict] = [{"text": "\n\n".join(text_parts)}]
+        if payload.attachment and attachment_b64:
+            user_parts.append(
+                {
+                    "inline_data": {
+                        "mime_type": payload.attachment.mime_type,
+                        "data": attachment_b64,
+                    }
+                }
+            )
+        contents.append({"role": "user", "parts": user_parts})
+        return contents
+
+    @staticmethod
+    async def _call_gemini_chat(
+        system_instruction: str,
+        contents: list[dict],
+        api_key: str,
+        model: str,
+    ) -> tuple[dict, str]:
+        candidates = list(
+            dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+        )
+        last_err: Exception | None = None
+        async with httpx.AsyncClient(timeout=28) as client:
+            for candidate in candidates:
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent?key={api_key}"
+                    body = {
+                        "system_instruction": {"parts": [{"text": system_instruction}]},
+                        "contents": contents,
+                        "generationConfig": {
+                            "responseMimeType": "application/json",
+                            "temperature": 0.4,
+                        },
+                    }
+                    resp = await client.post(url, json=body)
+                    resp.raise_for_status()
+                    raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    return AIClientService._parse_llm_json(raw), candidate
+                except Exception as exc:
+                    logger.warning("Gemini model %s failed: %s", candidate, exc)
+                    last_err = exc
+        raise last_err or RuntimeError("Gemini chat call failed")
+
+    @staticmethod
+    def _chat_llm_prompt(payload: AIChatRequestIn) -> str:
+        history_lines = "\n".join(
+            f"{m.role.upper()}: {m.content}" for m in payload.history[-14:]
+        )
+        tracks_block = (
+            "\nCurrent job brief cards (preserve manual edits unless asked to change):\n"
+            + json.dumps([t.model_dump() for t in payload.current_tracks])
+            if payload.current_tracks
+            else ""
+        )
+        return (
+            AIClientService._chat_system_instruction(payload)
+            + f"\n\nConversation history:\n{history_lines or '(none)'}"
+            + tracks_block
+            + f"\n\nLatest USER message: {payload.message}"
         )
 
     @staticmethod
@@ -303,9 +416,9 @@ class AIClientService:
 
     @staticmethod
     async def _call_gemini_json(prompt: str, api_key: str, model: str) -> dict:
-        candidates = [model]
-        if model != "gemini-2.0-flash":
-            candidates.append("gemini-2.0-flash")
+        candidates = list(
+            dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+        )
         last_err: Exception | None = None
         async with httpx.AsyncClient(timeout=22) as client:
             for candidate in candidates:
@@ -318,8 +431,9 @@ class AIClientService:
                     resp = await client.post(url, json=body)
                     resp.raise_for_status()
                     text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    return json.loads(text)
+                    return AIClientService._parse_llm_json(text)
                 except Exception as exc:
+                    logger.warning("Gemini model %s failed: %s", candidate, exc)
                     last_err = exc
         raise last_err or RuntimeError("Gemini call failed")
 
@@ -343,7 +457,7 @@ class AIClientService:
             )
             resp.raise_for_status()
             text = resp.json()["choices"][0]["message"]["content"]
-            return json.loads(text)
+            return AIClientService._parse_llm_json(text)
 
     @staticmethod
     async def _try_live_llm_json(prompt: str) -> tuple[dict | None, str]:
@@ -522,14 +636,47 @@ class AIClientService:
         db: Session,
         user_id: str | None = None,
     ) -> AIChatResponseOut:
+        settings = get_settings()
         msg = payload.message.strip()
         budget_hint = AIClientService._extract_budget_hint(msg)
         started = time.perf_counter()
 
-        # 1. Live LLM turn if Gemini, OpenAI, or Groq key is configured
-        llm_data, provider = await AIClientService._try_live_llm_json(
-            AIClientService._chat_llm_prompt(payload)
-        )
+        attachment_b64: str | None = None
+        if payload.attachment:
+            try:
+                attachment_b64 = AIClientService._decode_valid_attachment_b64(payload.attachment)
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+        # 1. Native multi-turn Gemini (preferred when configured), else OpenAI / Groq
+        llm_data: dict | None = None
+        provider = "smart_engine"
+        model_used: str | None = None
+
+        if settings.gemini_api_key:
+            try:
+                llm_data, model_used = await AIClientService._call_gemini_chat(
+                    AIClientService._chat_system_instruction(payload),
+                    AIClientService._build_gemini_contents(payload, attachment_b64),
+                    settings.gemini_api_key,
+                    settings.gemini_model,
+                )
+                provider = "gemini"
+            except Exception as exc:
+                logger.error("All Gemini candidates failed, falling back: %s", exc)
+                llm_data = None
+        if llm_data is None and (settings.openai_api_key or settings.groq_api_key):
+            llm_data, provider = await AIClientService._try_live_llm_json(
+                AIClientService._chat_llm_prompt(payload)
+            )
+            model_used = (
+                settings.openai_model
+                if provider == "openai"
+                else settings.groq_model
+                if provider == "groq"
+                else None
+            )
+
         if isinstance(llm_data, dict) and llm_data.get("reply"):
             intent = llm_data.get("intent", "discovery")
             if intent not in VALID_CHAT_INTENTS:
@@ -574,10 +721,88 @@ class AIClientService:
                 suggested_replies=suggestions,
                 brief=brief,
                 ai_provider=provider,
+                model_used=model_used,
             )
 
         # 2. Granular built-in Work & Business Specialist engine
         low = re.sub(r"\s+", " ", msg.lower()).strip()
+        if payload.attachment:
+            fname_low = payload.attachment.filename.lower()
+            low_with_file = f"{low} {fname_low}"
+        else:
+            low_with_file = low
+
+        # State-aware refinement: preserve manual edits when tweaking budget or timeline
+        week_match = re.search(r"(\d+)\s*week", low)
+        day_match = re.search(r"(\d+)\s*day", low)
+        new_discipline_requested = any(
+            k in low for k in ["add ", "also add", "include ", "new job", "website", "video", "translation", "logo", "marketing", "ads"]
+        )
+        if payload.current_tracks and (budget_hint or week_match or day_match) and not new_discipline_requested:
+            patched_tracks: list[dict] = []
+            target_weeks = int(week_match.group(1)) if week_match else (1 if day_match else None)
+            for idx, ct in enumerate(payload.current_tracks):
+                b_min = ct.budget_min
+                b_max = ct.budget_max
+                if budget_hint and (len(payload.current_tracks) == 1 or idx == 0):
+                    b_min = max(10.0, round(budget_hint * 0.8, 0))
+                    b_max = round(budget_hint, 0)
+                patched_tracks.append({
+                    "category": ct.category,
+                    "title": ct.title,
+                    "overview": ct.overview,
+                    "services": ct.services or [ct.title],
+                    "required_skills": ct.required_skills,
+                    "deliverables": ct.deliverables,
+                    "budget_min": b_min,
+                    "budget_max": b_max,
+                    "duration_weeks": max(1, target_weeks) if target_weeks else ct.duration_weeks,
+                    "why_separate": "Preserved your existing card details with your requested update.",
+                })
+            ai_req = AIRequest(
+                user_id=user_id,
+                endpoint="/ai/chat",
+                raw_input=msg,
+                country=payload.country,
+            )
+            db.add(ai_req)
+            db.flush()
+            structured_patch = {
+                "business_type": "Business & Work",
+                "identified_problem": "Refined budget or timeline while preserving your custom job cards.",
+                "business_objective": "Keep your edited scope intact and ready to publish.",
+                "project_title": patched_tracks[0]["title"],
+                "project_overview": patched_tracks[0]["overview"],
+                "recommended_services": [{"service": s, "reason": "Preserved from your brief"} for s in patched_tracks[0]["services"]],
+                "required_skills": patched_tracks[0]["required_skills"],
+                "suggested_deliverables": patched_tracks[0]["deliverables"],
+                "missing_information": [],
+                "project_ready": True,
+                "duration_min": min(t["duration_weeks"] for t in patched_tracks),
+                "duration_max": max(t["duration_weeks"] for t in patched_tracks),
+                "custom_tracks": patched_tracks,
+            }
+            db.add(AIResponse(ai_request_id=ai_req.id, structured_output=structured_patch, latency_ms=int((time.perf_counter() - started) * 1000)))
+            db.commit()
+            brief = AIClientService._build_output_from_structured(
+                ai_req_id=ai_req.id,
+                raw_input=msg,
+                structured=structured_patch,
+                country=payload.country,
+                currency=payload.currency,
+                user_budget=budget_hint if len(patched_tracks) == 1 else None,
+            )
+            return AIChatResponseOut(
+                reply="Updated your budget/timeline while keeping your existing card titles and edits intact. Ready to publish whenever you are!",
+                intent="refinement",
+                suggested_replies=["Add another deliverable", "How does Paystack escrow work?", "Adjust timeline"],
+                brief=brief,
+                ai_provider="smart_engine",
+                model_used=None,
+            )
+
+        if payload.attachment and not AIClientService._has_work_signal(low):
+            low = low_with_file
         prior_user_msgs = [
             m.content.strip()
             for m in payload.history

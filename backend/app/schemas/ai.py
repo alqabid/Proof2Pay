@@ -84,12 +84,34 @@ class AIChatMessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
 
 
+class AIChatAttachmentIn(BaseModel):
+    filename: str = Field(default="attachment", max_length=180)
+    mime_type: Literal["image/jpeg", "image/png", "image/webp", "application/pdf"]
+    data_base64: str = Field(min_length=16, max_length=6_000_000)
+
+
+class CurrentTrackIn(BaseModel):
+    track_id: str
+    category: str
+    title: str
+    overview: str = ""
+    services: list[str] = []
+    required_skills: list[str] = []
+    deliverables: list[str] = []
+    budget_min: float = 0
+    budget_max: float = 0
+    duration_weeks: int = 1
+    included: bool = True
+
+
 class AIChatRequestIn(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     history: list[AIChatMessageIn] = Field(default_factory=list, max_length=24)
     country: str = "Ghana"
     currency: str | None = None
     current_analysis_id: str | None = None
+    current_tracks: list[CurrentTrackIn] = Field(default_factory=list, max_length=10)
+    attachment: AIChatAttachmentIn | None = None
 
 
 class AIChatResponseOut(BaseModel):
@@ -106,3 +128,4 @@ class AIChatResponseOut(BaseModel):
     suggested_replies: list[str] = []
     brief: GeneratedProjectOut | None = None
     ai_provider: str = "smart_engine"
+    model_used: str | None = None

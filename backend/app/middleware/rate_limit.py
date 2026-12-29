@@ -48,10 +48,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         window_start = now - self.window_seconds
 
         # Periodically prune inactive IPs to keep memory bounded under high traffic
+        max_window_start = now - max(self.window_seconds, 600)
         if now - self._last_prune > 300:
             stale_ips = [
                 ip for ip, timestamps in self._hits.items()
-                if not timestamps or timestamps[-1] <= window_start
+                if not timestamps or timestamps[-1] <= max_window_start
             ]
             for ip in stale_ips:
                 self._hits.pop(ip, None)
@@ -59,12 +60,24 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         path = request.url.path
         is_post = request.method == "POST"
+        active_window_start = window_start
+        detail_msg = "Too many requests. Please slow down."
         if is_post and path.startswith("/api/v1/auth/"):
             bucket_key = f"auth:{client_ip}"
             limit = 20
         elif is_post and path.startswith("/api/v1/ai/"):
-            bucket_key = f"ai:{client_ip}"
-            limit = 30
+            active_window_start = now - 600
+            has_bearer = request.headers.get("authorization", "").lower().startswith("bearer ")
+            if has_bearer:
+                bucket_key = f"ai-auth:{client_ip}"
+                limit = 60
+            else:
+                bucket_key = f"ai-guest:{client_ip}"
+                limit = 20
+            detail_msg = (
+                "You have reached the AI assistant limit for now. "
+                "Sign in or wait a few minutes to continue."
+            )
         elif is_post and path.startswith("/api/v1/storage/"):
             bucket_key = f"upload:{client_ip}"
             limit = 30
@@ -72,11 +85,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             bucket_key = client_ip
             limit = self.max_requests
 
-        recent = [ts for ts in self._hits[bucket_key] if ts > window_start]
+        recent = [ts for ts in self._hits[bucket_key] if ts > active_window_start]
         if len(recent) >= limit:
             return JSONResponse(
                 status_code=429,
-                content={"detail": "Too many requests. Please slow down."},
+                content={"detail": detail_msg},
             )
         recent.append(now)
         self._hits[bucket_key] = recent

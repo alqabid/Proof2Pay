@@ -116,6 +116,13 @@ export interface ClarificationSubmission {
   answers: Record<string, string>
 }
 
+export interface AIChatAttachment {
+  filename: string
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'
+  dataBase64: string
+  previewUrl?: string
+}
+
 export interface AIChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -123,6 +130,8 @@ export interface AIChatMessage {
   intent?: 'greeting' | 'discovery' | 'platform_help' | 'business_advice' | 'off_topic' | 'project_brief' | 'refinement'
   suggestedReplies?: string[]
   hasBriefUpdate?: boolean
+  attachmentName?: string
+  attachmentPreviewUrl?: string
   createdAt: string
 }
 
@@ -132,6 +141,7 @@ export interface AIChatResponse {
   suggestedReplies: string[]
   brief?: AIProjectAnalysisResponse | null
   aiProvider?: string
+  modelUsed?: string | null
 }
 
 // --- Projects & Opportunity Marketplace (Module F & H) ---

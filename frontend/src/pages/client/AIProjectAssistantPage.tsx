@@ -6,23 +6,23 @@ import {
   Briefcase,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Code2,
   Compass,
   Eye,
   FileText,
-  HelpCircle,
   Layers,
   Loader2,
   Megaphone,
   MessageSquare,
   Mic,
+  Paperclip,
   PenTool,
   Plus,
   RotateCcw,
-  Send,
   ShieldCheck,
-  SlidersHorizontal,
   TrendingUp,
   Wallet,
   X,
@@ -37,11 +37,10 @@ import { useAuth } from '@/contexts/AuthContext'
 import {
   useAIChatMessage,
   useCreateProject,
-  useSubmitClarifications,
 } from '@/hooks/useQueries'
 import { cn, formatCurrency } from '@/lib/utils'
 import { projectService } from '@/services/projectService'
-import type { AIChatMessage, AIProjectAnalysisResponse, Project, ProjectTrack, ServiceCategory } from '@/types'
+import type { AIChatAttachment, AIChatMessage, AIProjectAnalysisResponse, Project, ProjectTrack, ServiceCategory } from '@/types'
 
 interface QuickTemplate {
   id: string
@@ -179,15 +178,14 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const chatMutation = useAIChatMessage()
-  const clarifyMutation = useSubmitClarifications()
   const createProjectMutation = useCreateProject()
   const [previewTimestamp] = useState(() => new Date().toISOString())
 
   const [mode, setMode] = useState<'visual' | 'ai'>('ai')
   const [authPromptOpen, setAuthPromptOpen] = useState(false)
-  const [showFullDetails, setShowFullDetails] = useState(false)
   const [showTapTemplates, setShowTapTemplates] = useState(false)
   const [showPreviewModal, setShowPreviewModal] = useState(false)
+  const [expandedTrackIds, setExpandedTrackIds] = useState<string[]>([])
   const [listening, setListening] = useState(false)
 
   // Project Builder state
@@ -199,7 +197,6 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   const [skills, setSkills] = useState<string[]>([])
   const [skillDraft, setSkillDraft] = useState('')
   const [deliverables, setDeliverables] = useState<string[]>([])
-  const [deliverableDraft, setDeliverableDraft] = useState('')
   const [budgetMin, setBudgetMin] = useState(250)
   const [budgetMax, setBudgetMax] = useState(600)
   const [durationWeeks, setDurationWeeks] = useState(4)
@@ -215,6 +212,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
 
   const recognitionRef = useRef<{ stop: () => void } | null>(null)
   const chatInputRef = useRef<HTMLInputElement>(null)
+  const attachmentInputRef = useRef<HTMLInputElement>(null)
   const chatEndRef = useRef<HTMLDivElement>(null)
   const [interimVoice, setInterimVoice] = useState('')
   const [editableTracks, setEditableTracks] = useState<ProjectTrack[]>([])
@@ -224,8 +222,9 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
   // AI Consultant state
   const [description, setDescription] = useState('')
   const [chatMessages, setChatMessages] = useState<AIChatMessage[]>([])
+  const [pendingAttachment, setPendingAttachment] = useState<AIChatAttachment | null>(null)
+  const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [analysis, setAnalysis] = useState<AIProjectAnalysisResponse | null>(null)
-  const [clarificationAnswers, setClarificationAnswers] = useState<Record<string, string>>({})
   const [publishedSuccess, setPublishedSuccess] = useState(false)
 
   const firstName = user?.fullName?.split(' ')[0] || 'there'
@@ -284,12 +283,47 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     setAnalysis(null)
     setChatMessages([])
     setDescription('')
+    setPendingAttachment(null)
+    setAttachmentError(null)
     setEditableTracks([])
     setSelectedTrackIds([])
-    setClarificationAnswers({})
+    setExpandedTrackIds([])
     setPublishedSuccess(false)
-    setShowFullDetails(false)
     setShowTapTemplates(false)
+  }
+
+  const handleAttachmentSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setAttachmentError(null)
+    const allowed: Array<AIChatAttachment['mimeType']> = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf',
+    ]
+    if (!allowed.includes(file.type as AIChatAttachment['mimeType'])) {
+      setAttachmentError('Please attach a JPG, PNG, WEBP image or a PDF file.')
+      return
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setAttachmentError('Attachment must be 4 MB or smaller.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return
+      const dataUrl = reader.result
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',', 2)[1] : dataUrl
+      setPendingAttachment({
+        filename: file.name,
+        mimeType: file.type as AIChatAttachment['mimeType'],
+        dataBase64: base64,
+        previewUrl: file.type.startsWith('image/') ? dataUrl : undefined,
+      })
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleSwitchToScratch = () => {
@@ -324,23 +358,30 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     const tracks = result.projectTracks ?? []
     setEditableTracks(tracks)
     setSelectedTrackIds(tracks.map((t) => t.trackId))
-    setClarificationAnswers({})
   }
 
   const handleSendMessage = async (overrideText?: string, e?: React.FormEvent) => {
     if (e) e.preventDefault()
-    const text = (overrideText ?? description).trim()
+    const rawText = (overrideText ?? description).trim()
+    const attached = overrideText ? null : pendingAttachment
+    const text =
+      rawText ||
+      (attached ? `Please review this attached reference (${attached.filename}) and help me scope a job brief for it.` : '')
     if (!text || chatMutation.isPending) return
 
     setPublishedSuccess(false)
+    setAttachmentError(null)
     setMode('ai')
     setShowTapTemplates(false)
     setDescription('')
+    if (attached) setPendingAttachment(null)
 
     const userMsg: AIChatMessage = {
       id: `usr-${Date.now()}`,
       role: 'user',
       content: text,
+      attachmentName: attached?.filename,
+      attachmentPreviewUrl: attached?.previewUrl,
       createdAt: new Date().toISOString(),
     }
     const historyForApi = chatMessages.map((m) => ({
@@ -358,6 +399,11 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
       country,
       currency,
       currentAnalysisId: analysis?.analysisId,
+      currentTracks: editableTracks.map((t) => ({
+        ...t,
+        included: selectedTrackIds.includes(t.trackId),
+      })),
+      attachment: attached ?? undefined,
     })
 
     const assistantMsg: AIChatMessage = {
@@ -378,22 +424,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
     })
   }
 
-  const handleClarify = async () => {
-    if (!analysis) return
-    const updated = await clarifyMutation.mutateAsync({
-      analysisId: analysis.analysisId,
-      answers: clarificationAnswers,
-    })
-    setAnalysis(updated)
-    setServices(updated.recommendedServices)
-    setSkills(updated.requiredSkills)
-    setDeliverables(updated.deliverables)
-    setBudgetMin(updated.budgetEstimate.minimum ?? budgetMin)
-    setBudgetMax(updated.budgetEstimate.maximum ?? budgetMax)
-  }
-
   const handlePublish = async () => {
-    if (!title.trim()) return
+    if (!title.trim() && editableTracks.length === 0) return
     if (postAs === 'company' && !customCompanyName.trim()) return
     if (!isAuthenticated) {
       setAuthPromptOpen(true)
@@ -663,7 +695,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                               className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold text-forest-950"
                             />
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-3 gap-2">
                             <div>
                               <label className="mb-1 block text-[10px] font-medium text-forest-700/70">
                                 Min ({currency})
@@ -681,7 +713,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                     )
                                   )
                                 }
-                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
+                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2 text-xs font-semibold"
                               />
                             </div>
                             <div>
@@ -701,20 +733,91 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                     )
                                   )
                                 }
-                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2.5 text-xs font-semibold"
+                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2 text-xs font-semibold"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[10px] font-medium text-forest-700/70">
+                                Weeks
+                              </label>
+                              <Input
+                                type="number"
+                                min={1}
+                                max={52}
+                                value={track.durationWeeks}
+                                onChange={(e) =>
+                                  setEditableTracks((prev) =>
+                                    prev.map((item) =>
+                                      item.trackId === track.trackId
+                                        ? { ...item, durationWeeks: Math.max(1, Number(e.target.value) || 1) }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="h-8 rounded-xl border-forest-900/10 bg-sand/40 px-2 text-xs font-semibold"
                               />
                             </div>
                           </div>
                         </div>
 
                         <div className="mt-3 rounded-2xl bg-lime/25 px-3 py-2">
-                          <p className="text-[11px] font-semibold text-forest-950">
-                            Budget: {formatCurrency(track.budgetMin, currency)} - {formatCurrency(track.budgetMax, currency)}
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold text-forest-950">
+                              {formatCurrency(track.budgetMin, currency)} - {formatCurrency(track.budgetMax, currency)}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedTrackIds((prev) =>
+                                  prev.includes(track.trackId)
+                                    ? prev.filter((id) => id !== track.trackId)
+                                    : [...prev, track.trackId]
+                                )
+                              }
+                              className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] font-semibold text-forest-900"
+                            >
+                              Details
+                              {expandedTrackIds.includes(track.trackId) ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
                           <p className="mt-0.5 line-clamp-1 text-[10px] text-forest-800/75">
                             {track.services.join(', ')}
                           </p>
                         </div>
+
+                        {expandedTrackIds.includes(track.trackId) && (
+                          <div className="mt-2.5 space-y-2 border-t border-forest-900/10 pt-2.5 text-[11px] text-forest-800">
+                            {track.overview && (
+                              <p className="leading-relaxed text-forest-700">{track.overview}</p>
+                            )}
+                            {track.deliverables.length > 0 && (
+                              <div>
+                                <p className="font-semibold text-forest-950">Deliverables</p>
+                                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-forest-700">
+                                  {track.deliverables.map((d) => (
+                                    <li key={d}>{d}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {track.requiredSkills.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                {track.requiredSkills.map((sk) => (
+                                  <span
+                                    key={sk}
+                                    className="rounded-full bg-sand px-2 py-0.5 text-[10px] font-medium text-forest-900"
+                                  >
+                                    {sk}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -1209,18 +1312,18 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   </div>
                 )}
 
-                {/* MODE: AI CHAT WORKSPACE */}
+                {/* MODE: AI CHAT WORKSPACE (Pure Conversation + Compact Publish Strip) */}
                 {mode === 'ai' && (
                   <div className="space-y-4">
                     {/* Interactive Conversation Thread */}
-                    <div className="max-h-[380px] space-y-3 overflow-y-auto pr-1">
+                    <div className="min-h-[300px] max-h-[460px] space-y-3 overflow-y-auto pr-1">
                       {chatMessages.length === 0 ? (
                         <div className="rounded-2xl border border-forest-900/10 bg-[#f6f5f1] p-4">
                           <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-forest-700/70">
                             Work &amp; Business Specialist
                           </span>
                           <p className="text-sm leading-relaxed text-forest-950">
-                            Say hi, ask a work or business question, request a single task (like a campaign flyer, video edit, or translation), or describe a larger goal. Off-topic questions stay gently redirected to work and business.
+                            Say hi, attach a reference flyer, sketch, or PDF, ask a work or business question, or describe any task you want scoped. I will ask quick follow-up questions here and update your job cards live on the left.
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {WELCOME_CHIPS.map((chip) => (
@@ -1267,6 +1370,19 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                                     )}
                                   </div>
                                 )}
+                                {msg.attachmentPreviewUrl && (
+                                  <img
+                                    src={msg.attachmentPreviewUrl}
+                                    alt={msg.attachmentName || 'Attachment'}
+                                    className="mb-2 max-h-40 rounded-xl border border-white/20 object-cover"
+                                  />
+                                )}
+                                {msg.attachmentName && !msg.attachmentPreviewUrl && (
+                                  <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-xs">
+                                    <FileText className="h-3.5 w-3.5" />
+                                    <span>{msg.attachmentName}</span>
+                                  </div>
+                                )}
                                 {msg.content}
                               </div>
 
@@ -1303,234 +1419,66 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                       <div ref={chatEndRef} />
                     </div>
 
-                    {/* AI Specialist Structured Reply */}
-                    {analysis && !chatMutation.isPending && (
-                      <div className="space-y-4 rounded-2xl border border-forest-900/10 bg-[#faf9f6] p-4 sm:p-5">
-                        <ol className="space-y-2.5 text-sm leading-relaxed text-forest-900">
-                          <li>
-                            <span className="font-semibold">1. Problem Identified:</span>{' '}
-                            {analysis.identifiedProblem}
-                          </li>
-                          <li>
-                            <span className="font-semibold">2. Goal:</span>{' '}
-                            {analysis.primaryObjective}
-                          </li>
-                        </ol>
-
-                        {/* Interactive Solution Checklist */}
-                        {analysis.recommendedServices.length > 0 && (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <p className="text-xs font-semibold text-forest-800">
-                                3. Recommended Services (tick what you want)
-                              </p>
-                              <Badge variant="outline" className="text-[10px]">
-                                {services.length} selected
-                              </Badge>
-                            </div>
-                            <div className="grid gap-2 sm:grid-cols-2">
-                              {analysis.recommendedServices.map((svc) => {
-                                const checked = services.includes(svc)
-                                return (
-                                  <button
-                                    key={svc}
-                                    type="button"
-                                    onClick={() => {
-                                      const next = checked
-                                        ? services.filter((s) => s !== svc)
-                                        : [...services, svc]
-                                      setServices(next)
-                                      const ratio =
-                                        analysis.recommendedServices.length > 0
-                                          ? Math.max(0.35, next.length / analysis.recommendedServices.length)
-                                          : 1
-                                      const baseMin = analysis.budgetEstimate.minimum ?? 250
-                                      const baseMax = analysis.budgetEstimate.maximum ?? 600
-                                      setBudgetMin(Math.max(10, Math.round((baseMin * ratio) / 10) * 10))
-                                      setBudgetMax(Math.max(20, Math.round((baseMax * ratio) / 10) * 10))
-                                    }}
-                                    className={cn(
-                                      'flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition',
-                                      checked
-                                        ? 'border-forest-900 bg-forest-900 text-white'
-                                        : 'border-forest-900/10 bg-white text-forest-900 hover:bg-sand'
-                                    )}
-                                  >
-                                    <span
-                                      className={cn(
-                                        'flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold',
-                                        checked
-                                          ? 'border-lime bg-lime text-forest-950'
-                                          : 'border-forest-900/25 bg-white text-transparent'
-                                      )}
-                                    >
-                                      ✓
-                                    </span>
-                                    <span>{svc}</span>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Milestones */}
-                        {analysis.suggestedMilestones.length > 0 && (
-                          <div className="space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-forest-800">
-                                4. Milestone &amp; Escrow Plan
-                              </p>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-forest-700">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                30% / 40% / 30% Paystack Escrow
-                              </span>
-                            </div>
-                            <div className="grid gap-2.5 sm:grid-cols-3">
-                              {analysis.suggestedMilestones.map((m, idx) => (
-                                <div key={m.id} className="rounded-xl border border-forest-900/10 bg-white p-3">
-                                  <div className="flex items-center justify-between text-[11px]">
-                                    <span className="font-bold text-forest-950">Step {idx + 1}</span>
-                                    <span className="text-forest-700/70">~{m.estimatedDays}d</span>
-                                  </div>
-                                  <p className="mt-1 text-xs font-semibold text-forest-950">{m.title}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Clarification questions */}
-                        {analysis.requiresClarification && analysis.clarificationQuestions.length > 0 && (
-                          <div className="space-y-2 rounded-xl border border-ochre/35 bg-ochre/10 p-3.5">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-forest-900">
-                              <HelpCircle className="h-3.5 w-3.5 text-[#9a5b13]" />
-                              Optional quick questions to refine your budget
-                            </div>
-                            {analysis.clarificationQuestions.map((q, idx) => (
-                              <Input
-                                key={idx}
-                                placeholder={q}
-                                value={clarificationAnswers[q] || ''}
-                                onChange={(e) =>
-                                  setClarificationAnswers((prev) => ({ ...prev, [q]: e.target.value }))
-                                }
-                              />
-                            ))}
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={handleClarify}
-                              disabled={clarifyMutation.isPending}
-                            >
-                              <Send className="h-3.5 w-3.5" />
-                              Refine Brief
-                            </Button>
-                          </div>
-                        )}
-
-                        {/* Optional full details drawer */}
-                        {showFullDetails && (
-                          <div className="space-y-3 rounded-xl border border-forest-900/10 bg-white p-3.5">
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div className="space-y-1">
-                                <Label className="text-xs">Job Title</Label>
-                                <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Country</Label>
-                                <Input value={country} onChange={(e) => setCountry(e.target.value)} />
-                              </div>
-                            </div>
-                            <div className="space-y-1">
-                              <Label className="text-xs">Deliverables</Label>
-                              <div className="flex gap-2">
-                                <Input
-                                  placeholder="Add deliverable..."
-                                  value={deliverableDraft}
-                                  onChange={(e) => setDeliverableDraft(e.target.value)}
-                                />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    if (deliverableDraft.trim()) {
-                                      setDeliverables((p) => [...p, deliverableDraft.trim()])
-                                    }
-                                    setDeliverableDraft('')
-                                  }}
-                                >
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Publish Bar */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-forest-900/10 pt-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setPostAs('personal')}
-                              className={cn(
-                                'cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold',
-                                postAs === 'personal' ? 'bg-forest-900 text-lime' : 'bg-white text-forest-900 border border-forest-900/10'
-                              )}
-                            >
-                              Post as Self
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPostAs('company')}
-                              className={cn(
-                                'cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold',
-                                postAs === 'company' ? 'bg-forest-900 text-lime' : 'bg-white text-forest-900 border border-forest-900/10'
-                              )}
-                            >
-                              Company
-                            </button>
-                            {postAs === 'company' && (
-                              <Input
-                                className="h-8 w-44 text-xs"
-                                placeholder="Company name..."
-                                value={customCompanyName}
-                                onChange={(e) => setCustomCompanyName(e.target.value)}
-                              />
+                    {/* Compact Publish Strip when Job Cards are ready */}
+                    {editableTracks.length > 0 && !chatMutation.isPending && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest-900/10 bg-[#faf9f6] px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-900">
+                            <ShieldCheck className="h-4 w-4 text-forest-700" />
+                            30% / 40% / 30% Escrow
+                          </span>
+                          <span className="h-3.5 w-px bg-forest-900/15" />
+                          <button
+                            type="button"
+                            onClick={() => setPostAs('personal')}
+                            className={cn(
+                              'cursor-pointer rounded-full px-3 py-1 text-xs font-semibold',
+                              postAs === 'personal'
+                                ? 'bg-forest-900 text-lime'
+                                : 'border border-forest-900/10 bg-white text-forest-900'
                             )}
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setShowFullDetails((p) => !p)}
-                            >
-                              <SlidersHorizontal className="h-3.5 w-3.5" />
-                              {showFullDetails ? 'Less' : 'Edit Details'}
-                            </Button>
-                            <Button
-                              type="button"
-                              onClick={handlePublish}
-                              disabled={
-                                createProjectMutation.isPending ||
-                                publishingBatch ||
-                                !title.trim() ||
-                                (postAs === 'company' && !customCompanyName.trim())
-                              }
-                            >
-                              {createProjectMutation.isPending || publishingBatch
-                                ? 'Publishing...'
-                                : selectedTrackIds.length > 1
-                                  ? `Publish ${selectedTrackIds.length} Jobs`
-                                  : 'Publish Job'}
-                              <ArrowRight className="h-4 w-4" />
-                            </Button>
-                          </div>
+                          >
+                            Self
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPostAs('company')}
+                            className={cn(
+                              'cursor-pointer rounded-full px-3 py-1 text-xs font-semibold',
+                              postAs === 'company'
+                                ? 'bg-forest-900 text-lime'
+                                : 'border border-forest-900/10 bg-white text-forest-900'
+                            )}
+                          >
+                            Company
+                          </button>
+                          {postAs === 'company' && (
+                            <Input
+                              className="h-8 w-40 text-xs"
+                              placeholder="Company name..."
+                              value={customCompanyName}
+                              onChange={(e) => setCustomCompanyName(e.target.value)}
+                            />
+                          )}
                         </div>
+
+                        <Button
+                          type="button"
+                          onClick={handlePublish}
+                          disabled={
+                            createProjectMutation.isPending ||
+                            publishingBatch ||
+                            selectedTrackIds.length === 0 ||
+                            (postAs === 'company' && !customCompanyName.trim())
+                          }
+                        >
+                          {createProjectMutation.isPending || publishingBatch
+                            ? 'Publishing...'
+                            : selectedTrackIds.length > 1
+                              ? `Publish ${selectedTrackIds.length} Jobs`
+                              : 'Publish Job'}
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
                       </div>
                     )}
 
@@ -1665,20 +1613,65 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 </button>
               </div>
 
+              {/* Pending Attachment Chip / Error */}
+              {attachmentError && (
+                <p className="px-2 text-xs font-medium text-clay">{attachmentError}</p>
+              )}
+              {pendingAttachment && (
+                <div className="flex items-center gap-2.5 px-1">
+                  <div className="inline-flex items-center gap-2 rounded-2xl border border-forest-900/15 bg-sand/70 px-3 py-1.5 text-xs font-medium text-forest-900">
+                    {pendingAttachment.previewUrl ? (
+                      <img
+                        src={pendingAttachment.previewUrl}
+                        alt={pendingAttachment.filename}
+                        className="h-7 w-7 rounded-lg object-cover"
+                      />
+                    ) : (
+                      <FileText className="h-4 w-4 text-forest-700" />
+                    )}
+                    <span className="max-w-[200px] truncate">{pendingAttachment.filename}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove attachment"
+                      onClick={() => setPendingAttachment(null)}
+                      className="cursor-pointer rounded-full p-0.5 text-forest-700 hover:bg-white hover:text-forest-950"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Rounded Bottom Prompt Bar */}
               <form
                 onSubmit={(e) => handleSendMessage(undefined, e)}
-                className="flex items-center gap-2 rounded-full border border-forest-900/10 bg-[#f3f2ee] p-1.5 pl-4"
+                className="flex items-center gap-1.5 rounded-full border border-forest-900/10 bg-[#f3f2ee] p-1.5 pl-2.5"
               >
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={handleAttachmentSelect}
+                />
+                <button
+                  type="button"
+                  onClick={() => attachmentInputRef.current?.click()}
+                  title="Attach reference image or PDF (max 4 MB)"
+                  aria-label="Attach reference image or PDF"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-forest-700 transition hover:bg-white hover:text-forest-950"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
                 <input
                   ref={chatInputRef}
                   type="text"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={
-                    analysis
-                      ? 'Ask a follow-up or refine your brief (e.g. add flyers, adjust budget)...'
-                      : 'Say hi, ask a question, or describe what you want to build or fix...'
+                    editableTracks.length > 0
+                      ? 'Ask a follow-up or update your cards (e.g. change budget to $45)...'
+                      : 'Say hi, attach a reference, or describe what you need...'
                   }
                   className="min-w-0 flex-1 bg-transparent text-sm text-forest-950 placeholder:text-forest-700/55 focus:outline-none"
                 />
@@ -1696,8 +1689,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 </button>
                 <button
                   type="submit"
-                  title={description.trim() ? 'Send message' : 'Type a message to chat'}
-                  disabled={chatMutation.isPending || !description.trim()}
+                  title={description.trim() || pendingAttachment ? 'Send message' : 'Type a message to chat'}
+                  disabled={chatMutation.isPending || (!description.trim() && !pendingAttachment)}
                   aria-label="Send message"
                   className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-forest-900 text-lime transition hover:bg-forest-800 disabled:cursor-not-allowed disabled:bg-white disabled:text-forest-700/40"
                 >

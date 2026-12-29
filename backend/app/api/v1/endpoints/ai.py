@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.permissions import get_current_user, get_optional_current_user
 from app.models.ai import AIRequest
@@ -20,6 +21,27 @@ from app.services.ai_client_service import AIClientService
 from app.services.matching_service import ContributorMatchingService
 
 router = APIRouter(prefix="/ai", tags=["AI Business Intelligence"])
+
+
+@router.get("/health")
+def ai_health():
+    settings = get_settings()
+    active = (
+        "gemini"
+        if settings.gemini_api_key
+        else "openai"
+        if settings.openai_api_key
+        else "groq"
+        if settings.groq_api_key
+        else "smart_engine"
+    )
+    return {
+        "active_provider": active,
+        "gemini_configured": bool(settings.gemini_api_key),
+        "gemini_model": settings.gemini_model,
+        "openai_configured": bool(settings.openai_api_key),
+        "groq_configured": bool(settings.groq_api_key),
+    }
 
 
 @router.post("/analyze-business-request", response_model=AIAnalysisOut)

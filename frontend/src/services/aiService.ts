@@ -1,10 +1,12 @@
 ﻿import { apiClient } from '@/lib/apiClient'
 import { env } from '@/lib/env'
 import type {
+  AIChatAttachment,
   AIChatResponse,
   AIProjectAnalysisResponse,
   BusinessAnalysisRequest,
   ClarificationSubmission,
+  ProjectTrack,
 } from '@/types'
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -346,9 +348,39 @@ function buildLocalChatFallback(payload: {
   country: string
   currency?: string
   currentAnalysisId?: string
+  currentTracks?: Array<ProjectTrack & { included: boolean }>
+  attachment?: AIChatAttachment
 }): AIChatResponse {
   const msg = payload.message.trim()
   const low = msg.toLowerCase().replace(/\s+/g, ' ').trim()
+  const budgetMatch = msg.match(/(?:(?:\$|usd|ghs|ngn|kes|zar|budget(?:\s+of|\s+is|:)?)\s*)(\d[\d,]*(?:\.\d{1,2})?)/i)
+  const budgetHint = budgetMatch ? Number(budgetMatch[1].replace(/,/g, '')) : null
+  const isNewScope = /add |also add|include |new job|website|video|translation|logo|marketing|ads/.test(low)
+
+  if (payload.currentTracks && payload.currentTracks.length > 0 && budgetHint && budgetHint >= 10 && !isNewScope) {
+    const updatedTracks = payload.currentTracks.map((t, i) => ({
+      ...t,
+      budgetMin: i === 0 || payload.currentTracks?.length === 1 ? Math.max(10, Math.round(budgetHint * 0.8)) : t.budgetMin,
+      budgetMax: i === 0 || payload.currentTracks?.length === 1 ? Math.round(budgetHint) : t.budgetMax,
+    }))
+    const base = buildLocalFallbackAnalysis({
+      description: updatedTracks[0].title,
+      country: payload.country,
+      currency: payload.currency,
+    })
+    return {
+      reply: 'Updated your budget while keeping your existing card titles and edits intact.',
+      intent: 'refinement',
+      suggestedReplies: ['Add another deliverable', 'How does Paystack escrow work?', 'Adjust timeline'],
+      brief: {
+        ...base,
+        projectTitle: updatedTracks[0].title,
+        projectOverview: updatedTracks[0].overview,
+        projectTracks: updatedTracks,
+      },
+      aiProvider: 'local_fallback',
+    }
+  }
   const isGreeting = /^(hi+|hello+|hey+|yo+|hola|good\s*(morning|afternoon|evening|day)|how\s*are\s*you|what'?s\s*up|sup|greetings?)[!?. ,]*$/.test(low)
   const isAck = /^(ok(ay)?|cool|nice|great|thanks|thank\s*you|got\s*it|alright|sure|yes|yep|yeah|no|nope|hmm+)[!?. ,]*$/.test(low)
 
@@ -493,6 +525,8 @@ export const aiService = {
     country: string
     currency?: string
     currentAnalysisId?: string
+    currentTracks?: Array<ProjectTrack & { included: boolean }>
+    attachment?: AIChatAttachment
   }): Promise<AIChatResponse> {
     if (env.useMockData) {
       await delay(350)
@@ -506,12 +540,33 @@ export const aiService = {
         suggested_replies?: string[]
         brief?: BackendGeneratedProject | null
         ai_provider?: string
+        model_used?: string | null
       }>('/ai/chat', {
         message: payload.message,
         history: payload.history.slice(-16),
         country: payload.country,
         currency: payload.currency,
         current_analysis_id: payload.currentAnalysisId,
+        current_tracks: (payload.currentTracks || []).map((t) => ({
+          track_id: t.trackId,
+          category: t.category,
+          title: t.title,
+          overview: t.overview,
+          services: t.services,
+          required_skills: t.requiredSkills,
+          deliverables: t.deliverables,
+          budget_min: t.budgetMin,
+          budget_max: t.budgetMax,
+          duration_weeks: t.durationWeeks,
+          included: t.included,
+        })),
+        attachment: payload.attachment
+          ? {
+              filename: payload.attachment.filename,
+              mime_type: payload.attachment.mimeType,
+              data_base64: payload.attachment.dataBase64,
+            }
+          : undefined,
       })
       return {
         reply: data.reply,
@@ -519,6 +574,7 @@ export const aiService = {
         suggestedReplies: data.suggested_replies || [],
         brief: data.brief ? mapBackendAnalysis(data.brief) : null,
         aiProvider: data.ai_provider,
+        modelUsed: data.model_used ?? null,
       }
     } catch {
       return buildLocalChatFallback(payload)

@@ -115,3 +115,95 @@ def test_ai_chat_generates_and_refines_split_business_brief(client):
     assert second_data["brief"] is not None
     track_categories = [t["category"] for t in second_data["brief"]["project_tracks"]]
     assert "Digital Marketing" in track_categories
+
+
+def test_ai_health_endpoint_reports_provider_without_secrets(client):
+    res = client.get("/api/v1/ai/health")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert "active_provider" in data
+    assert "gemini_configured" in data
+    assert "gemini_model" in data
+    assert "api_key" not in data
+    assert "gemini_api_key" not in data
+
+
+def test_ai_chat_preserves_manual_track_edits_on_budget_refinement(client):
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={
+            "message": "change budget to $45",
+            "country": "Ghana",
+            "currency": "USD",
+            "current_tracks": [
+                {
+                    "track_id": "track-1",
+                    "category": "Graphic Design & Creative",
+                    "title": "Custom Youth Summit Flyer",
+                    "overview": "Bold A5 and WhatsApp flyer for Accra summit.",
+                    "services": ["Campaign Flyer Design"],
+                    "required_skills": ["Canva", "Flyer Design"],
+                    "deliverables": ["PNG & Print PDF"],
+                    "budget_min": 30,
+                    "budget_max": 80,
+                    "duration_weeks": 1,
+                    "included": True,
+                }
+            ],
+        },
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "refinement"
+    assert data["brief"] is not None
+    track = data["brief"]["project_tracks"][0]
+    assert track["title"] == "Custom Youth Summit Flyer"
+    assert track["budget_max"] <= 45
+
+
+def test_ai_chat_accepts_multimodal_image_attachment(client):
+    tiny_png_b64 = (
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+        "+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    ok = client.post(
+        "/api/v1/ai/chat",
+        json={
+            "message": "Design a cleaner flyer based on this",
+            "attachment": {
+                "filename": "old-flyer.png",
+                "mime_type": "image/png",
+                "data_base64": tiny_png_b64,
+            },
+        },
+    )
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["brief"] is not None
+
+    bad_mime = client.post(
+        "/api/v1/ai/chat",
+        json={
+            "message": "Review this",
+            "attachment": {
+                "filename": "bad.html",
+                "mime_type": "text/html",
+                "data_base64": tiny_png_b64,
+            },
+        },
+    )
+    assert bad_mime.status_code == 422
+
+
+def test_ai_chat_guest_rate_limit_enforced(client):
+    from uuid import uuid4
+
+    ip_header = {"X-Forwarded-For": f"198.51.100.{uuid4().int % 200 + 10}"}
+    last_status = None
+    for _ in range(21):
+        res = client.post(
+            "/api/v1/ai/chat",
+            headers=ip_header,
+            json={"message": "hi"},
+        )
+        last_status = res.status_code
+    assert last_status == 429
