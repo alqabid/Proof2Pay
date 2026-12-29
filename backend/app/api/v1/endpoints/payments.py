@@ -1,6 +1,5 @@
 import uuid
 
-import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
@@ -9,11 +8,12 @@ from app.core.database import get_db
 from app.core.permissions import get_current_user, require_roles
 from app.models.admin import AuditLog
 from app.models.payment import Payment
-from app.models.project import ProjectEngagement
+from app.models.project import Project, ProjectEngagement
 from app.models.user import User
 from app.schemas.workflow import (
     PaymentInitializeRequest,
     PaymentOut,
+    PaymentVerifyOut,
     PlanCheckoutOut,
     PlanCheckoutRequest,
 )
@@ -28,6 +28,48 @@ PLAN_CATALOG: dict[str, tuple[str, float]] = {
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
 
+def _paystack_mode(secret_key: str) -> str:
+    if not secret_key:
+        return "unconfigured"
+    if secret_key.startswith("sk_live_"):
+        return "live"
+    if secret_key.startswith("sk_test_"):
+        return "test"
+    return "custom"
+
+
+@router.get("/health")
+def payments_health():
+    settings = get_settings()
+    return {
+        "paystack_configured": bool(settings.paystack_secret_key),
+        "paystack_mode": _paystack_mode(settings.paystack_secret_key),
+        "default_currency": settings.paystack_default_currency,
+    }
+
+
+@router.get("/my-plan")
+def get_my_plan(current_user: User = Depends(get_current_user)):
+    settings = get_settings()
+    return {
+        "plan_tier": current_user.plan_tier or "free",
+        "plan_reference": current_user.plan_reference,
+        "paystack_configured": bool(settings.paystack_secret_key),
+        "paystack_mode": _paystack_mode(settings.paystack_secret_key),
+        "default_currency": settings.paystack_default_currency,
+    }
+
+
+@router.get("/verify/{reference}", response_model=PaymentVerifyOut)
+def verify_payment_reference(
+    reference: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    result = PaymentService.verify_paystack_reference(db, reference, current_user)
+    return PaymentVerifyOut(**result)
+
+
 @router.get("", response_model=list[PaymentOut])
 def list_payments(
     current_user: User = Depends(get_current_user),
@@ -35,8 +77,32 @@ def list_payments(
 ):
     query = db.query(Payment)
     if current_user.role_name != "admin":
-        query = query.filter(Payment.payer_id == current_user.id)
-    return query.order_by(Payment.created_at.desc()).all()
+        query = query.filter(
+            (Payment.payer_id == current_user.id) | (Payment.payee_id == current_user.id)
+        )
+    rows = query.order_by(Payment.created_at.desc()).all()
+    out: list[PaymentOut] = []
+    for p in rows:
+        proj = db.get(Project, p.project_id)
+        cp_user = db.get(User, p.payee_id) if p.payee_id else db.get(User, p.payer_id)
+        out.append(
+            PaymentOut(
+                id=p.id,
+                project_id=p.project_id,
+                project_title=proj.title if proj else "Project Escrow",
+                counterparty=cp_user.full_name if cp_user else "Proof2Pay User",
+                provider=p.provider,
+                amount=float(p.amount),
+                currency=p.currency,
+                status=p.status,
+                escrow_status=p.escrow_status,
+                payout_channel=p.payout_channel,
+                checkout_url=p.checkout_url,
+                provider_reference=p.provider_reference,
+                created_at=p.created_at,
+            )
+        )
+    return out
 
 
 @router.post("/initialize", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
@@ -81,28 +147,25 @@ def checkout_monetization_plan(
     plan_name, amount = PLAN_CATALOG[payload.plan_code]
     settings = get_settings()
     reference = f"p2p_{payload.plan_code}_{uuid.uuid4().hex[:12]}"
-    checkout_url: str | None = None
 
-    if settings.paystack_secret_key:
-        try:
-            resp = httpx.post(
-                "https://api.paystack.co/transaction/initialize",
-                headers={"Authorization": f"Bearer {settings.paystack_secret_key}"},
-                json={
-                    "email": current_user.email,
-                    "amount": int(round(amount * 100)),
-                    "currency": payload.currency.upper(),
-                    "reference": reference,
-                    "metadata": {"plan_code": payload.plan_code, "user_id": current_user.id},
-                },
-                timeout=10.0,
-            )
-            if resp.status_code == 200:
-                data = resp.json().get("data", {})
-                checkout_url = data.get("authorization_url")
-                reference = data.get("reference") or reference
-        except httpx.HTTPError:
-            pass
+    result = PaymentService.initialize_paystack_transaction(
+        email=current_user.email,
+        amount=amount,
+        currency=payload.currency,
+        reference=reference,
+        callback_url=f"{settings.frontend_url.rstrip('/')}/client/payments?plan={payload.plan_code}",
+        metadata={
+            "plan_code": payload.plan_code,
+            "user_id": current_user.id,
+            "usd_price": amount,
+        },
+        source_is_usd=True,
+    )
+    if result["paystack_configured"] and not result["ok"]:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Paystack could not start checkout: {result['gateway_message']}",
+        )
 
     db.add(
         AuditLog(
@@ -110,7 +173,12 @@ def checkout_monetization_plan(
             action="billing.plan_checkout_initialized",
             resource_type="plan",
             resource_id=payload.plan_code,
-            details={"amount": amount, "currency": payload.currency, "reference": reference},
+            details={
+                "usd_amount": amount,
+                "charged_amount": result["charged_amount"],
+                "charged_currency": result["charged_currency"],
+                "reference": result["reference"],
+            },
         )
     )
     db.commit()
@@ -119,9 +187,13 @@ def checkout_monetization_plan(
         plan_name=plan_name,
         amount=amount,
         currency=payload.currency,
-        reference=reference,
-        checkout_url=checkout_url,
+        charged_amount=result["charged_amount"],
+        charged_currency=result["charged_currency"],
+        reference=result["reference"],
+        checkout_url=result["checkout_url"],
         status="initialized",
+        paystack_configured=result["paystack_configured"],
+        gateway_message=result["gateway_message"],
     )
 
 

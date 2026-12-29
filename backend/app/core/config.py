@@ -61,7 +61,9 @@ class Settings(BaseSettings):
 
     paystack_secret_key: str = ""
     paystack_webhook_secret: str = ""
+    paystack_default_currency: str = "GHS"
     flutterwave_secret_key: str = ""
+    frontend_url: str = "https://proof2pay.vercel.app"
 
     google_client_id: str = ""
     resend_api_key: str = ""

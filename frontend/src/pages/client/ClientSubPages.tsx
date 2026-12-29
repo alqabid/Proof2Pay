@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, CheckCircle2, Star, Trash2 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Camera, CheckCircle2, ExternalLink, ShieldCheck, Star, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { KycVerificationCard } from '@/components/common/KycVerificationCard'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
 import { EmptyState, LoadingState, StatusBadge } from '@/components/common/StateFeedback'
@@ -20,6 +20,7 @@ import { cn, formatCurrency, formatDate } from '@/lib/utils'
 import { communicationService } from '@/services/communicationService'
 import { projectService } from '@/services/projectService'
 import { storageService } from '@/services/storageService'
+import { paymentService, type MyPlanStatus } from '@/services/workspaceService'
 
 export function ClientProjectsPage() {
   const { user } = useAuth()
@@ -117,21 +118,90 @@ export function ClientMessagesPage() {
   return <MessagesInbox />
 }
 
+function defaultCurrencyForCountry(country?: string): 'GHS' | 'NGN' | 'KES' | 'ZAR' | 'USD' {
+  const c = (country || '').toLowerCase()
+  if (c.includes('nigeria')) return 'NGN'
+  if (c.includes('kenya')) return 'KES'
+  if (c.includes('south africa')) return 'ZAR'
+  return 'GHS'
+}
+
 export function ClientPaymentsPage() {
+  const { user } = useAuth()
   const { data: payments, isLoading } = usePayments()
   const { data: allProjects } = useProjects()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [billingCurrency, setBillingCurrency] = useState<'GHS' | 'NGN' | 'KES' | 'ZAR' | 'USD'>(() =>
+    defaultCurrencyForCountry(user?.country)
+  )
+  const [planStatus, setPlanStatus] = useState<MyPlanStatus | null>(null)
   const [funding, setFunding] = useState(false)
-  const [payNotice, setPayNotice] = useState<string | null>(null)
+  const [payNotice, setPayNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    paymentService
+      .getMyPlan()
+      .then((s) => {
+        if (active) setPlanStatus(s)
+      })
+      .catch(() => {
+        // Non-blocking
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const ref = searchParams.get('reference') || searchParams.get('trxref')
+    if (!ref) return
+    let active = true
+    paymentService
+      .verifyReference(ref)
+      .then(async (res) => {
+        if (!active) return
+        setPayNotice({
+          kind: res.verified ? 'ok' : 'err',
+          text: res.message,
+        })
+        const updatedPlan = await paymentService.getMyPlan().catch(() => null)
+        if (active && updatedPlan) setPlanStatus(updatedPlan)
+        await queryClient.invalidateQueries({ queryKey: ['payments'] })
+        setSearchParams({}, { replace: true })
+      })
+      .catch((err) => {
+        if (!active) return
+        setPayNotice({
+          kind: 'err',
+          text: err instanceof Error ? err.message : 'Could not verify payment.',
+        })
+      })
+    return () => {
+      active = false
+    }
+  }, [searchParams, setSearchParams, queryClient])
+
+  const openPaystackCheckout = (url: string, label: string) => {
+    setActiveCheckoutUrl(url)
+    setPayNotice({
+      kind: 'ok',
+      text: `Redirecting to Paystack secure checkout for ${label}...`,
+    })
+    window.location.assign(url)
+  }
 
   const handleFundEscrow = async () => {
     const targetProject = allProjects?.[0]
     if (!targetProject) {
-      setPayNotice('Post a job first before funding project escrow.')
+      setPayNotice({ kind: 'err', text: 'Post a job first before funding project escrow.' })
       return
     }
     setFunding(true)
     setPayNotice(null)
+    setActiveCheckoutUrl(null)
     try {
       const { data } = await apiClient.post<{
         id: string
@@ -140,19 +210,24 @@ export function ClientPaymentsPage() {
       }>('/payments/initialize', {
         project_id: targetProject.id,
         amount: targetProject.budgetMin || 250,
-        currency: targetProject.currency || 'USD',
+        currency: targetProject.currency || billingCurrency,
         provider: 'paystack',
         idempotency_key: `p2p-pay-${Date.now()}`,
       })
-      if (data.checkout_url) {
-        window.open(data.checkout_url, '_blank', 'noopener,noreferrer')
-        setPayNotice(`Paystack checkout opened (Ref: ${data.provider_reference || data.id}).`)
-      } else {
-        setPayNotice(`Escrow payment initialized (Ref: ${data.provider_reference || data.id}).`)
-      }
       await queryClient.invalidateQueries({ queryKey: ['payments'] })
+      if (data.checkout_url) {
+        openPaystackCheckout(data.checkout_url, targetProject.title)
+      } else {
+        setPayNotice({
+          kind: 'err',
+          text: 'Paystack checkout link was not returned. Make sure PAYSTACK_SECRET_KEY is set on the backend server.',
+        })
+      }
     } catch (err) {
-      setPayNotice(err instanceof Error ? err.message : 'Could not initialize Paystack payment.')
+      setPayNotice({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Could not initialize Paystack payment.',
+      })
     } finally {
       setFunding(false)
     }
@@ -161,47 +236,98 @@ export function ClientPaymentsPage() {
   const handlePlanCheckout = async (planCode: 'job_boost' | 'business_pro') => {
     setFunding(true)
     setPayNotice(null)
+    setActiveCheckoutUrl(null)
     try {
-      const { data } = await apiClient.post<{
-        plan_name: string
-        amount: number
-        currency: string
-        reference: string
-        checkout_url?: string | null
-      }>('/payments/checkout-plan', {
-        plan_code: planCode,
-        currency: 'USD',
-        idempotency_key: `p2p-${planCode}-${Date.now()}`,
-      })
+      const data = await paymentService.checkoutPlan(planCode, billingCurrency)
       if (data.checkout_url) {
-        window.open(data.checkout_url, '_blank', 'noopener,noreferrer')
-        setPayNotice(`Paystack checkout opened for ${data.plan_name} (Ref: ${data.reference}).`)
+        openPaystackCheckout(
+          data.checkout_url,
+          `${data.plan_name} (${data.charged_amount ?? data.amount} ${data.charged_currency ?? data.currency})`
+        )
       } else {
-        setPayNotice(`${data.plan_name} checkout initialized ($${data.amount} ${data.currency}, Ref: ${data.reference}).`)
+        setPayNotice({
+          kind: 'err',
+          text:
+            data.gateway_message ||
+            'Paystack checkout could not open. Check that PAYSTACK_SECRET_KEY is configured in Render.',
+        })
       }
     } catch (err) {
-      setPayNotice(err instanceof Error ? err.message : 'Could not initialize plan checkout.')
+      setPayNotice({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Could not initialize plan checkout.',
+      })
     } finally {
       setFunding(false)
     }
   }
 
+  const isProActive = planStatus?.plan_tier === 'business_pro' || planStatus?.plan_tier === 'cohort_pack'
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">Payments &amp; Escrow</h1>
-          <p className="text-sm text-slate-500">
-            Funds are held safely via Paystack (5% platform escrow fee) and released only when you approve deliverables.
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl font-bold text-slate-900">Payments &amp; Escrow</h1>
+            {planStatus && (
+              <Badge variant={planStatus.paystack_configured ? 'default' : 'outline'}>
+                <ShieldCheck className="mr-1 h-3 w-3" />
+                {planStatus.paystack_mode === 'live'
+                  ? 'Paystack Live'
+                  : planStatus.paystack_mode === 'test'
+                    ? 'Paystack Test Mode'
+                    : planStatus.paystack_configured
+                      ? 'Paystack Connected'
+                      : 'Paystack Key Missing'}
+              </Badge>
+            )}
+            {isProActive && (
+              <Badge className="bg-lime text-forest-950">Business Pro Active</Badge>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            Pay with Mobile Money or Card via Paystack (5% escrow fee on project milestones).
           </p>
         </div>
-        <Button onClick={handleFundEscrow} disabled={funding}>
-          {funding ? 'Initializing Paystack...' : 'Fund Escrow via Paystack'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Checkout currency"
+            value={billingCurrency}
+            onChange={(e) => setBillingCurrency(e.target.value as typeof billingCurrency)}
+            className="h-10 rounded-full border border-forest-900/15 bg-white px-3.5 text-xs font-semibold text-forest-900 focus:outline-none"
+          >
+            <option value="GHS">GHS (MoMo / Card)</option>
+            <option value="NGN">NGN (Transfer / Card)</option>
+            <option value="KES">KES (M-Pesa / Card)</option>
+            <option value="ZAR">ZAR (Card / EFT)</option>
+            <option value="USD">USD (Card)</option>
+          </select>
+          <Button onClick={handleFundEscrow} disabled={funding}>
+            {funding ? 'Opening Paystack...' : 'Fund Escrow via Paystack'}
+          </Button>
+        </div>
       </div>
+
       {payNotice && (
-        <div className="rounded-2xl border border-lime/50 bg-lime/20 px-4 py-3 text-xs font-medium text-forest-900">
-          {payNotice}
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium',
+            payNotice.kind === 'ok'
+              ? 'border-lime/60 bg-lime/20 text-forest-950'
+              : 'border-clay/30 bg-clay/10 text-clay'
+          )}
+        >
+          <span>{payNotice.text}</span>
+          {activeCheckoutUrl && (
+            <a
+              href={activeCheckoutUrl}
+              className="inline-flex items-center gap-1 rounded-full bg-forest-900 px-3 py-1.5 text-[11px] font-semibold text-lime hover:bg-forest-800"
+            >
+              Open Paystack Checkout
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </div>
       )}
 
@@ -221,7 +347,7 @@ export function ClientPaymentsPage() {
               </p>
             </div>
             <Button size="sm" variant="outline" disabled={funding} onClick={() => handlePlanCheckout('job_boost')}>
-              Boost for $5
+              {funding ? 'Opening...' : 'Boost for $5'}
             </Button>
           </CardContent>
         </Card>
@@ -239,8 +365,8 @@ export function ClientPaymentsPage() {
                 Post unlimited company vacancies, rank applicants by Proof of Work, and manage team hiring.
               </p>
             </div>
-            <Button size="sm" disabled={funding} onClick={() => handlePlanCheckout('business_pro')}>
-              Upgrade $29/mo
+            <Button size="sm" disabled={funding || isProActive} onClick={() => handlePlanCheckout('business_pro')}>
+              {isProActive ? 'Active' : funding ? 'Opening...' : 'Upgrade $29/mo'}
             </Button>
           </CardContent>
         </Card>
@@ -264,7 +390,8 @@ export function ClientPaymentsPage() {
                   <div>
                     <p className="font-semibold text-slate-900">{pay.projectTitle}</p>
                     <p className="text-xs text-slate-500">
-                      Contributor: {pay.counterparty} · {formatDate(pay.date)}
+                      Counterparty: {pay.counterparty} · {formatDate(pay.date)}
+                      {pay.reference ? ` · Ref: ${pay.reference}` : ''}
                     </p>
                     <p className="mt-1 text-[11px] text-forest-700/75">
                       5% Escrow Fee: {formatCurrency(fee, pay.currency)} · Net to Talent: {formatCurrency(net, pay.currency)}
@@ -275,7 +402,15 @@ export function ClientPaymentsPage() {
                       {formatCurrency(pay.amount, pay.currency)}
                     </span>
                     <StatusBadge status={pay.status} />
-                    {pay.status !== 'released' && !pay.id.startsWith('pay-') && (
+                    {pay.escrowStatus === 'initialized' && pay.checkoutUrl && (
+                      <Button
+                        size="sm"
+                        onClick={() => openPaystackCheckout(pay.checkoutUrl!, pay.projectTitle)}
+                      >
+                        Pay Now
+                      </Button>
+                    )}
+                    {pay.escrowStatus === 'held_in_escrow' && !pay.id.startsWith('pay-') && (
                       <Button
                         size="sm"
                         variant="outline"

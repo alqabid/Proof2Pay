@@ -358,6 +358,9 @@ export interface PaymentRecord {
   amount: number
   currency: string
   status: 'escrow' | 'released' | 'pending'
+  escrowStatus?: string
+  checkoutUrl?: string | null
+  reference?: string | null
   date: string
 }
 

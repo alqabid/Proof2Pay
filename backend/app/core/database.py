@@ -73,6 +73,8 @@ def ensure_schema_columns() -> None:
             ("kyc_provider", "VARCHAR(32)"),
             ("kyc_country", "VARCHAR(80)"),
             ("kyc_id_type", "VARCHAR(64)"),
+            ("plan_tier", "VARCHAR(32) DEFAULT 'free'"),
+            ("plan_reference", "VARCHAR(128)"),
         ],
         "payments": [
             ("escrow_status", "VARCHAR(32) DEFAULT 'initialized'"),

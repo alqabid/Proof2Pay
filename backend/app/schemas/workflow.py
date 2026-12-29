@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, Field, computed_field
 
@@ -67,7 +67,7 @@ class PaymentInitializeRequest(BaseModel):
 
 class PlanCheckoutRequest(BaseModel):
     plan_code: Literal["job_boost", "business_pro", "cohort_pack"]
-    currency: Literal["USD", "GHS", "NGN", "KES", "ZAR"] = "USD"
+    currency: Literal["USD", "GHS", "NGN", "KES", "ZAR", "XOF"] = "USD"
     idempotency_key: str = Field(min_length=8, max_length=128)
 
 
@@ -76,14 +76,20 @@ class PlanCheckoutOut(BaseModel):
     plan_name: str
     amount: float
     currency: str
+    charged_amount: float | None = None
+    charged_currency: str | None = None
     reference: str
     checkout_url: str | None = None
     status: str
+    paystack_configured: bool = False
+    gateway_message: str | None = None
 
 
 class PaymentOut(BaseModel):
     id: str
     project_id: str
+    project_title: str | None = None
+    counterparty: str | None = None
     provider: str
     amount: float
     currency: str
@@ -92,6 +98,8 @@ class PaymentOut(BaseModel):
     payout_channel: str | None = None
     checkout_url: str | None = None
     provider_reference: str | None = None
+    created_at: datetime | None = None
+    gateway_message: str | None = None
 
     @computed_field
     @property
@@ -104,3 +112,14 @@ class PaymentOut(BaseModel):
         return round(float(self.amount) - self.platform_fee, 2)
 
     model_config = {"from_attributes": True}
+
+
+class PaymentVerifyOut(BaseModel):
+    verified: bool
+    status: str
+    reference: str
+    amount: float | None = None
+    currency: str | None = None
+    plan_code: str | None = None
+    plan_tier: str | None = None
+    message: str

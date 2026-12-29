@@ -34,6 +34,8 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     kyc_provider: Mapped[Optional[str]] = mapped_column(String(32))  # smile_id | dojah
     kyc_country: Mapped[Optional[str]] = mapped_column(String(80))
     kyc_id_type: Mapped[Optional[str]] = mapped_column(String(64))
+    plan_tier: Mapped[str] = mapped_column(String(32), default="free")
+    plan_reference: Mapped[Optional[str]] = mapped_column(String(128))
 
     client_profile: Mapped[Optional["ClientProfile"]] = relationship(
         back_populates="user", uselist=False
