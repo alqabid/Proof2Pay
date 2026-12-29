@@ -27,7 +27,7 @@ export function PublicLayout() {
     >
       <BackgroundRings />
       <Navbar />
-      <main key={pathname} className="flex-1 animate-fade-in">
+      <main key={pathname} className="w-full min-w-0 flex-1 overflow-x-clip animate-fade-in">
         <Outlet />
       </main>
       <Footer />

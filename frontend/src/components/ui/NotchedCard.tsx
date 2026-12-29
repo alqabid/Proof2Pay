@@ -23,10 +23,10 @@ export function NotchedCard({ notchBadge, children, footer, className }: Notched
 
       {/* Main notched dark 3D Liquid Glass card shell */}
       <div className="notched-card-shell card-liquid-3d relative flex flex-1 flex-col overflow-hidden rounded-[26px] text-white">
-        <div className="relative z-10 flex flex-1 flex-col p-6">{children}</div>
+        <div className="relative z-10 flex flex-1 flex-col p-4 sm:p-6">{children}</div>
 
         {footer && (
-          <div className="relative z-10 border-t border-white/10 bg-black/35 px-6 py-4">
+          <div className="relative z-10 border-t border-white/10 bg-black/35 px-4 py-3.5 sm:px-6 sm:py-4">
             {footer}
           </div>
         )}

@@ -40,7 +40,7 @@ export function ProjectCard({
   return (
     <NotchedCard
       notchBadge={
-        <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
+        <span className="liquid-glass inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-white sm:px-3.5 sm:py-2 sm:text-[10px] sm:tracking-[0.14em]">
           <Icon className="h-3.5 w-3.5 text-ochre" />
           {shortLabel}
         </span>
@@ -71,16 +71,16 @@ export function ProjectCard({
         </div>
       }
     >
-      {/* Top Row: Kept safely left of the 156px notch so verified check is cleanly inside */}
-      <div className="flex max-w-[calc(100%-164px)] items-center gap-2.5">
+      {/* Top Row: Kept safely left of the notch so verified check is cleanly inside */}
+      <div className="flex max-w-[calc(100%-138px)] items-center gap-2 sm:max-w-[calc(100%-164px)] sm:gap-2.5">
         {project.clientAvatarUrl ? (
           <img
             src={project.clientAvatarUrl}
             alt={project.clientName}
-            className="h-10 w-10 shrink-0 rounded-xl object-cover object-top ring-1 ring-white/20"
+            className="h-8 w-8 shrink-0 rounded-xl object-cover object-top ring-1 ring-white/20 sm:h-10 sm:w-10"
           />
         ) : (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest-700 font-display text-xs font-bold text-lime">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-forest-700 font-display text-xs font-bold text-lime sm:h-10 sm:w-10">
             {project.clientBusiness
               .split(' ')
               .slice(0, 2)

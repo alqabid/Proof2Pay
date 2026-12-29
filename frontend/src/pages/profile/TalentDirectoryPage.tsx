@@ -52,7 +52,7 @@ export function TalentDirectoryPage() {
         footer={
           <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-600" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-forest-700" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -64,7 +64,7 @@ export function TalentDirectoryPage() {
               aria-label="Filter by country"
               value={countryFilter}
               onChange={(e) => setCountryFilter(e.target.value)}
-              className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 text-sm font-medium text-forest-900 focus:border-lime focus:outline-none"
+              className="select-pill h-11 w-full rounded-full border border-white/30 bg-white/95 pl-4 text-sm font-medium text-forest-900 focus:border-lime focus:outline-none"
             >
               {countries.map((c) => (
                 <option key={c} value={c}>
@@ -116,7 +116,9 @@ export function TalentDirectoryPage() {
                     </div>
                   </div>
 
-                  <p className="line-clamp-3 text-sm leading-relaxed text-forest-800">{person.bio}</p>
+                  {person.bio?.trim() && (
+                    <p className="line-clamp-3 text-sm leading-relaxed text-forest-800">{person.bio}</p>
+                  )}
 
                   <div className="flex flex-wrap gap-1.5">
                     {person.skills.slice(0, 4).map((skill) => (

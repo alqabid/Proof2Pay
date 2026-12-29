@@ -17,6 +17,10 @@ export function Reveal({ children, className, delay = 0, variant = 'up', as: Tag
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    if (el.getBoundingClientRect().top < window.innerHeight + 80) {
+      el.classList.add('is-visible')
+      return
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -24,7 +28,7 @@ export function Reveal({ children, className, delay = 0, variant = 'up', as: Tag
           observer.unobserve(el)
         }
       },
-      { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
+      { threshold: 0.01, rootMargin: '0px 0px 80px 0px' }
     )
     observer.observe(el)
     return () => observer.disconnect()
@@ -34,7 +38,7 @@ export function Reveal({ children, className, delay = 0, variant = 'up', as: Tag
     <Tag
       ref={ref}
       data-variant={variant}
-      className={cn('reveal', className)}
+      className={cn('reveal min-w-0', className)}
       style={{ ...style, ['--reveal-delay' as string]: `${delay}ms` }}
     >
       {children}

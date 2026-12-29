@@ -351,7 +351,7 @@ export function HiringPage() {
                 aria-label="Work mode filter"
                 value={workMode}
                 onChange={(e) => setWorkMode(e.target.value)}
-                className="h-11 w-full rounded-full border border-white/30 bg-white/95 px-4 py-0 text-sm font-medium leading-11 text-forest-900 shadow-sm focus:border-lime focus:bg-white focus:outline-none"
+                className="select-pill h-11 w-full rounded-full border border-white/30 bg-white/95 pl-4 text-sm font-medium text-forest-900 shadow-sm focus:border-lime focus:bg-white focus:outline-none"
               >
                 {WORK_MODES.map((m) => (
                   <option key={m} value={m}>
@@ -369,7 +369,7 @@ export function HiringPage() {
         }
       />
 
-      <div className="mx-auto max-w-[1300px] px-4 pt-10 sm:px-6">
+      <div className="mx-auto w-full min-w-0 max-w-[1300px] px-4 pt-8 sm:px-6 sm:pt-10">
         {pageNotice && (
           <div className="mb-6 flex items-start justify-between gap-3 rounded-2xl border border-forest-900/15 bg-sand px-4 py-3 text-sm font-medium text-forest-900">
             <span>{pageNotice}</span>
@@ -401,7 +401,8 @@ export function HiringPage() {
         )}
 
         {/* Employment type filter pills */}
-        <div className="no-scrollbar mb-6 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:mb-8 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div className="w-full min-w-0 max-w-full overflow-x-auto no-scrollbar mb-6 pb-1 sm:mb-8 sm:overflow-visible sm:pb-0">
+          <div className="flex w-max flex-nowrap items-center gap-2 sm:w-auto sm:flex-wrap">
           {EMPLOYMENT_TYPES.map((type) => (
             <button
               key={type}
@@ -417,6 +418,7 @@ export function HiringPage() {
               {type}
             </button>
           ))}
+          </div>
         </div>
 
         {loading ? (
@@ -436,14 +438,14 @@ export function HiringPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
             {filtered.map((v) => {
               const headerName =
                 v.postAs === 'company' && v.companyName ? v.companyName : v.posterName
               return (
-                <Card key={v.id} className="flex flex-col justify-between">
-                  <CardHeader className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
+                <Card key={v.id} className="flex flex-col justify-between overflow-hidden">
+                  <CardHeader className="space-y-3 p-4 sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-2.5 sm:flex-nowrap sm:gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         {v.posterAvatarUrl ? (
                           <img
@@ -494,12 +496,12 @@ export function HiringPage() {
                     </div>
                   </CardHeader>
 
-                  <CardContent className="flex flex-1 flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <p className="text-sm leading-relaxed text-forest-800/85">{v.summary}</p>
+                  <CardContent className="flex flex-1 flex-col justify-between space-y-4 px-4 pb-4 sm:px-6 sm:pb-6">
+                    <div className="min-w-0 space-y-3">
+                      <p className="break-words text-sm leading-relaxed text-forest-800/85">{v.summary}</p>
 
                       {v.requirements.length > 0 && (
-                        <div className="rounded-2xl bg-sand/65 p-3.5">
+                        <div className="rounded-2xl bg-sand/65 p-3 sm:p-3.5">
                           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-forest-700/65">
                             Requirements
                           </p>
@@ -507,7 +509,7 @@ export function HiringPage() {
                             {v.requirements.map((req) => (
                               <li key={req} className="flex items-start gap-2">
                                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lime-deep" />
-                                <span>{req}</span>
+                                <span className="min-w-0 break-words">{req}</span>
                               </li>
                             ))}
                           </ul>

@@ -208,7 +208,7 @@ export function OpportunityDiscoveryPage() {
                 <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/60" />
                 <input
                   className="h-11 w-full rounded-full border border-white/30 bg-white/95 pl-11 pr-4 text-sm font-medium text-forest-900 shadow-sm placeholder:text-forest-700/55 focus:border-lime focus:bg-white focus:outline-none focus:ring-2 focus:ring-lime/40"
-                  placeholder="Search job, problem, or skill..."
+                  placeholder="Search jobs or skills..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -332,7 +332,7 @@ export function OpportunityDiscoveryPage() {
             aria-label="Sort projects"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'newest' | 'budget_high' | 'fastest')}
-            className="h-9 w-full rounded-full border border-forest-900/15 bg-white px-3.5 text-xs font-semibold text-forest-900 focus:outline-none sm:w-auto"
+            className="select-pill h-9 w-full rounded-full border border-forest-900/15 bg-white pl-3.5 text-xs font-semibold text-forest-900 focus:outline-none sm:w-auto"
           >
             <option value="newest">Sort: Newest</option>
             <option value="budget_high">Sort: Highest Budget</option>

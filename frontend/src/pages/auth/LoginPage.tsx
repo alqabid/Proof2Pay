@@ -186,7 +186,7 @@ export function LoginPage() {
           <div className="space-y-2">
             <Label htmlFor="email">Email address</Label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/45" />
+              <Mail className="pointer-events-none absolute left-4 top-3.5 z-10 h-4 w-4 text-forest-700/75" />
               <Input
                 id="email"
                 type="email"
@@ -209,7 +209,7 @@ export function LoginPage() {
               </Link>
             </div>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-forest-700/45" />
+              <Lock className="pointer-events-none absolute left-4 top-3.5 z-10 h-4 w-4 text-forest-700/75" />
               <Input
                 id="password"
                 type={showPassword ? 'text' : 'password'}

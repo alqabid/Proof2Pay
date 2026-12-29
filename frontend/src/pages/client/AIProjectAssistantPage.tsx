@@ -857,7 +857,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 aria-label="Budget currency"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as typeof currency)}
-                className="h-8 rounded-full border border-forest-900/10 bg-white px-3 text-xs font-semibold text-forest-900 focus:outline-none"
+                className="select-pill h-8 rounded-full border border-forest-900/10 bg-white pl-3 text-xs font-semibold text-forest-900 focus:outline-none"
               >
                 {['USD', 'GHS', 'NGN', 'KES', 'ZAR', 'RWF', 'EGP', 'XOF'].map((cur) => (
                   <option key={cur} value={cur}>
@@ -1102,7 +1102,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                 <div className="rounded-[24px] border border-dashed border-forest-900/15 bg-white/75 p-4">
                   <p className="text-xs font-semibold text-forest-950">No jobs drafted yet</p>
                   <p className="mt-1 text-xs leading-relaxed text-forest-700/75">
-                    Describe what your business needs on the right. If your goal needs multiple crafts (such as a Website and a Logo), we split them into separate specialist jobs here so you can price each one.
+                    Describe what your business needs in Chat. If your goal needs multiple crafts (such as a Website and a Logo), we split them into separate specialist jobs here so you can price each one.
                   </p>
                 </div>
               )}
@@ -1581,7 +1581,7 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                             Work &amp; Business Specialist
                           </span>
                           <p className="text-sm leading-relaxed text-forest-950">
-                            Say hi, attach a reference flyer, sketch, or PDF, ask a work or business question, or describe any task you want scoped. I will ask quick follow-up questions here and update your job cards live on the left.
+                            Say hi, attach a reference flyer, sketch, or PDF, ask a work or business question, or describe any task you want scoped. I will ask quick follow-up questions here and update your Job Cards live.
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {WELCOME_CHIPS.map((chip) => (
@@ -1950,8 +1950,8 @@ export function AIProjectAssistantPage({ publicShell = false }: { publicShell?: 
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={
                     editableTracks.length > 0
-                      ? 'Ask a follow-up or update your cards (e.g. change budget to $45)...'
-                      : 'Say hi, attach a reference, or describe what you need...'
+                      ? 'Ask or tweak your job cards...'
+                      : 'Say hi or describe your job...'
                   }
                   className="min-w-0 flex-1 bg-transparent text-sm text-forest-950 placeholder:text-forest-700/55 focus:outline-none"
                 />

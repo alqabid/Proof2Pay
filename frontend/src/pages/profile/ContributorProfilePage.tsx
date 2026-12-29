@@ -604,10 +604,10 @@ export function ContributorProfilePage() {
         </section>
 
         {/* Portfolio & Reviews */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="space-y-4">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <section className="min-w-0 space-y-4">
             <h2 className="font-display text-2xl font-semibold text-forest-900">Portfolio &amp; Uploaded Work</h2>
-            {contributor.portfolio.map((item, i) => (
+            {contributor.portfolio.length > 0 ? contributor.portfolio.map((item, i) => (
               <Reveal key={item.id} delay={i * 80}>
                 <Card className="lift overflow-hidden">
                   {item.imageUrl && (
@@ -627,14 +627,14 @@ export function ContributorProfilePage() {
                       />
                     </div>
                   )}
-                  <CardContent className="space-y-2.5 p-6">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-base font-semibold text-forest-900">
+                  <CardContent className="space-y-2.5 p-4 sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h3 className="min-w-0 flex-1 break-words font-display text-base font-semibold text-forest-900">
                         {item.title}
                       </h3>
-                      <Badge variant="outline">{item.category}</Badge>
+                      <Badge variant="outline" className="shrink-0">{item.category}</Badge>
                     </div>
-                    <p className="text-sm leading-relaxed text-forest-800/80">{item.description}</p>
+                    <p className="break-words text-sm leading-relaxed text-forest-800/80">{item.description}</p>
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       {item.skillsUsed.map((sk) => (
                         <Badge key={sk} variant="secondary" className="text-[11px]">
@@ -693,10 +693,16 @@ export function ContributorProfilePage() {
                   </CardContent>
                 </Card>
               </Reveal>
-            ))}
+            )) : (
+              <Card>
+                <CardContent className="p-6 text-sm text-forest-700/75">
+                  No portfolio uploads recorded yet.
+                </CardContent>
+              </Card>
+            )}
           </section>
 
-          <section className="space-y-4">
+          <section className="min-w-0 space-y-4">
             <h2 className="font-display text-2xl font-semibold text-forest-900">Client Reviews</h2>
             {contributor.reviews.length > 0 ? (
               contributor.reviews.map((rev, i) => (
