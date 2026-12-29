@@ -207,3 +207,73 @@ def test_ai_chat_guest_rate_limit_enforced(client):
         )
         last_status = res.status_code
     assert last_status == 429
+
+
+def test_ai_chat_greets_personal_intro_without_creating_card(client):
+    res = client.post("/api/v1/ai/chat", json={"message": "Hey, my name is Kabit"})
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "greeting"
+    assert data["brief"] is None
+    assert "kabit" in data["reply"].lower()
+    assert "\u2014" not in data["reply"]
+
+
+def test_ai_chat_strips_personal_intro_from_job_card_title(client):
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={
+            "message": "Hey, my name is Kabit and I want a campaign flyer for my shop",
+            "country": "Ghana",
+            "currency": "USD",
+        },
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "project_brief"
+    assert data["brief"] is not None
+    title_low = data["brief"]["project_title"].lower()
+    track_title_low = data["brief"]["project_tracks"][0]["title"].lower()
+    assert "kabit" not in title_low
+    assert "my name" not in title_low
+    assert "kabit" not in track_title_low
+    assert "flyer" in title_low
+
+
+def test_ai_chat_handles_vague_business_help_as_discovery(client):
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "Hey, my name is Kabit and I need help with my business"},
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["intent"] == "discovery"
+    assert data["brief"] is None
+    assert "kabit" in data["reply"].lower()
+
+
+def test_ai_sanitize_job_title_guardrail():
+    from app.services.ai_client_service import AIClientService
+
+    assert (
+        AIClientService._sanitize_job_title(
+            "Hey, my name is Kabit", "Custom Business Brief"
+        )
+        == "Custom Business Brief"
+    )
+    assert (
+        AIClientService._sanitize_job_title(
+            "Hi I am Kabit and Campaign Flyer Design", "Custom Business Brief"
+        )
+        == "Campaign Flyer Design"
+    )
+
+
+def test_ai_health_reports_gemini_diagnostics_without_secrets(client):
+    res = client.get("/api/v1/ai/health")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert "gemini_last_working_model" in data
+    assert "gemini_last_error" in data
+    assert "api_key" not in data
+    assert "gemini_api_key" not in data

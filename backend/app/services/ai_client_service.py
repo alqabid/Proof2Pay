@@ -45,9 +45,269 @@ VALID_CATEGORIES = {
 class AIClientService:
     """Work & business AI consultant supporting live LLMs (Gemini, OpenAI, Groq) plus a granular built-in engine."""
 
+    _discovered_gemini_models: list[str] = []
+    _discovered_gemini_at: float = 0.0
+    _last_gemini_model: str | None = None
+    _last_gemini_error: str | None = None
+
     @staticmethod
     def _clean_text(text: str) -> str:
         return text.replace("\u2014", ", ").replace("\u2013", "-").strip()
+
+    @staticmethod
+    def _clean_api_key(raw_key: str) -> str:
+        return (raw_key or "").strip().strip("'\"")
+
+    @staticmethod
+    def _extract_gemini_text(data: dict) -> str:
+        candidates = data.get("candidates") or []
+        if not candidates:
+            raise ValueError("Gemini returned no candidates")
+        parts = ((candidates[0].get("content") or {}).get("parts")) or []
+        non_thought = [
+            str(p.get("text"))
+            for p in parts
+            if isinstance(p, dict) and p.get("text") and not p.get("thought")
+        ]
+        if non_thought:
+            return "\n".join(non_thought).strip()
+        any_text = [
+            str(p.get("text"))
+            for p in parts
+            if isinstance(p, dict) and p.get("text")
+        ]
+        if any_text:
+            return "\n".join(any_text).strip()
+        raise ValueError("Gemini response contained no text parts")
+
+    @staticmethod
+    def _gemini_candidate_models(configured_model: str) -> list[str]:
+        preferred = [
+            AIClientService._last_gemini_model or "",
+            (configured_model or "").strip(),
+            "gemini-flash-latest",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-3-flash-preview",
+            "gemini-3.1-flash-lite-preview",
+            "gemini-2.0-flash",
+        ]
+        seen: set[str] = set()
+        out: list[str] = []
+        for item in preferred:
+            name = item.removeprefix("models/").strip()
+            if name and name not in seen:
+                seen.add(name)
+                out.append(name)
+        return out
+
+    @staticmethod
+    async def _discover_gemini_models(
+        client: httpx.AsyncClient, api_key: str
+    ) -> list[str]:
+        now = time.time()
+        if (
+            AIClientService._discovered_gemini_models
+            and (now - AIClientService._discovered_gemini_at) < 3600
+        ):
+            return AIClientService._discovered_gemini_models
+
+        excluded = (
+            "embedding",
+            "imagen",
+            "veo",
+            "tts",
+            "audio",
+            "robotics",
+            "aqa",
+            "computer-use",
+            "deep-research",
+            "vision",
+        )
+        try:
+            resp = await client.get(
+                "https://generativelanguage.googleapis.com/v1beta/models",
+                headers={"x-goog-api-key": api_key},
+            )
+            resp.raise_for_status()
+            models = resp.json().get("models") or []
+        except httpx.HTTPStatusError as exc:
+            logger.warning("Gemini model discovery failed: HTTP %s", exc.response.status_code)
+            return []
+        except Exception as exc:
+            logger.warning("Gemini model discovery failed: %s", type(exc).__name__)
+            return []
+
+        eligible: list[str] = []
+        for m in models:
+            if not isinstance(m, dict):
+                continue
+            raw_name = str(m.get("name") or "")
+            methods = m.get("supportedGenerationMethods") or []
+            if not raw_name.startswith("models/gemini-"):
+                continue
+            if "generateContent" not in methods:
+                continue
+            short_name = raw_name.removeprefix("models/")
+            low_name = short_name.lower()
+            if any(bad in low_name for bad in excluded):
+                continue
+            eligible.append(short_name)
+
+        def rank(name: str) -> tuple[int, int, str]:
+            low = name.lower()
+            is_flash = 0 if "flash" in low else 1 if "pro" in low else 2
+            if "flash-latest" in low:
+                tier = 0
+            elif "gemini-3" in low and "flash" in low:
+                tier = 1
+            elif "gemini-2.5-flash" in low:
+                tier = 2
+            elif "flash" in low:
+                tier = 3
+            elif "pro-latest" in low:
+                tier = 4
+            else:
+                tier = 5
+            return (is_flash, tier, name)
+
+        ranked = sorted(dict.fromkeys(eligible), key=rank)[:8]
+        AIClientService._discovered_gemini_models = ranked
+        AIClientService._discovered_gemini_at = now
+        return ranked
+
+    @staticmethod
+    def _extract_intro_name(text: str) -> str | None:
+        non_names = {
+            "looking", "running", "building", "trying", "starting", "selling",
+            "hiring", "needing", "wanting", "launching", "not", "here", "ready",
+            "new", "good", "fine", "doing", "working", "a", "an", "the", "in",
+            "from", "at", "interested", "unsure", "confused", "having", "owning",
+            "back", "planning", "hoping", "thinking", "just", "asking", "calling",
+            "writing", "opening", "growing", "managing", "making", "getting",
+            "tired", "happy", "glad", "excited", "sorry", "based", "located",
+        }
+        cleaned = re.sub(
+            r"^\s*(?:(?:hi+|hello+|hey+|yo+|hola|good\s*(?:morning|afternoon|evening|day)|greetings?)[!,. ]+)*",
+            "",
+            text.strip(),
+            flags=re.IGNORECASE,
+        )
+        m = re.match(
+            r"(?:my\s+name\s+is|call\s+me|this\s+is|i\s*'\s*m|i\s+am)\s+([A-Za-z][A-Za-z'-]{1,20}(?:\s+[A-Za-z][A-Za-z'-]{1,20})?)\b",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+        if not m:
+            return None
+        candidate = m.group(1).strip()
+        words = candidate.split()
+        # Trim trailing connectors like "Kabit and"
+        while words and words[-1].lower() in {
+            "and", "but", "so", "with", "from", "in", "at", "for", "who", "here",
+            "please", "need", "want", "looking", "running", "owning", "having",
+        }:
+            words.pop()
+        if not words or len(words) > 2:
+            return None
+        if words[0].lower() in non_names:
+            return None
+        return " ".join(w.capitalize() for w in words)
+
+    @staticmethod
+    def _strip_conversational_prefix(text: str) -> str:
+        s = text.strip()
+        non_name_pattern = (
+            r"(?:looking|running|building|trying|starting|selling|hiring|needing|"
+            r"wanting|launching|not|here|ready|new|good|fine|doing|working|a|an|"
+            r"the|in|from|at|interested|unsure|confused|having|owning|based|located)"
+        )
+        for _ in range(6):
+            prev = s
+            s = re.sub(
+                r"^\s*(?:hi+|hello+|hey+|yo+|hola|good\s*(?:morning|afternoon|evening|day)|greetings?|nice\s+to\s+meet\s+you)[!,. :;-]*",
+                "",
+                s,
+                flags=re.IGNORECASE,
+            )
+            s = re.sub(
+                rf"^\s*(?:my\s+name\s+is|call\s+me)\s+[A-Za-z][A-Za-z'-]{{1,20}}(?:\s+(?!and\b|but\b|so\b|i\b|we\b|need\b|want\b)[A-Za-z][A-Za-z'-]{{1,20}})?[!,. :;-]*",
+                "",
+                s,
+                flags=re.IGNORECASE,
+            )
+            s = re.sub(
+                rf"^\s*(?:i\s*'\s*m|i\s+am|this\s+is)\s+(?!{non_name_pattern}\b)[A-Za-z][A-Za-z'-]{{1,20}}(?:\s+(?!and\b|but\b|so\b|i\b|we\b|need\b|want\b)[A-Za-z][A-Za-z'-]{{1,20}})?[!,. :;-]*",
+                "",
+                s,
+                flags=re.IGNORECASE,
+            )
+            s = re.sub(
+                r"^\s*(?:and|so|well|please|um+|uh+|actually|basically|quick\s+question)[!,. :;-]+",
+                "",
+                s,
+                flags=re.IGNORECASE,
+            )
+            if s == prev:
+                break
+        return s.strip()
+
+    @staticmethod
+    def _sanitize_job_title(
+        title: str, fallback: str = "Custom Business & Work Brief"
+    ) -> str:
+        cleaned = AIClientService._clean_text(str(title or ""))
+        cleaned = AIClientService._strip_conversational_prefix(cleaned)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" .,!?;:-")
+        if len(cleaned) < 4:
+            return fallback
+        low = cleaned.lower()
+        bad_starts = (
+            "hey ", "hi ", "hello ", "yo ", "my name", "i am ", "i'm ",
+            "call me ", "this is ", "good morning", "good afternoon", "good evening",
+        )
+        if any(low.startswith(b) for b in bad_starts) or AIClientService._is_greeting_text(low):
+            return fallback
+        if len(cleaned) > 72:
+            cleaned = cleaned[:72].rsplit(" ", 1)[0].strip(" .,!?;:-") or cleaned[:72].strip()
+        return f"{cleaned[0].upper()}{cleaned[1:]}"
+
+    @staticmethod
+    def _is_vague_business_help(low: str) -> bool:
+        specific_deliverables = (
+            "flyer", "poster", "handbill", "banner", "brochure", "logo", "brand",
+            "rebrand", "packaging", "label", "pitch deck", "presentation", "slides",
+            "ui/ux", "figma", "wireframe", "3d", "cad", "render", "video", "reel",
+            "animation", "voiceover", "podcast", "photo", "photoshoot", "translate",
+            "translation", "transcribe", "business plan", "grant", "proposal",
+            "copywriting", "article", "blog", "cv", "resume", "landing page",
+            "website", "online store", "ecommerce", "e-commerce", "mobile app",
+            "pos", "inventory", "booking system", "dashboard", "software", "crm",
+            "whatsapp bot", "chatbot", "social media", "instagram", "tiktok",
+            "facebook ads", "google ads", "paid ads", "seo", "bookkeeping",
+            "accounting", "excel", "power bi", "data analysis", "virtual assistant",
+            "data entry", "bug", "fix my site", "fix website", "offline", "local",
+            "modernize", "grow my", "growing", "slow sales", "from scratch",
+        )
+        if any(term in low for term in specific_deliverables):
+            return False
+        vague_patterns = (
+            "help with my business",
+            "help me with my business",
+            "i have a business",
+            "i own a business",
+            "i run a business",
+            "i need help",
+            "help me post",
+            "post a job",
+            "want to hire",
+            "need to hire",
+            "looking to hire",
+            "can you help me",
+            "something for my business",
+            "work on my business",
+        )
+        return any(p in low for p in vague_patterns) and len(low.split()) <= 16
 
     @staticmethod
     def _extract_budget_hint(text: str) -> float | None:
@@ -243,26 +503,31 @@ class AIClientService:
     @staticmethod
     def _chat_system_instruction(payload: AIChatRequestIn) -> str:
         return (
-            "You are Proof2Pay's intelligent Work & Business Specialist assistant for African businesses, creators, and individuals.\n"
+            "You are Proof2Pay's senior Business & Work Consultant for African businesses, creators, and individuals.\n"
+            "Your TOP PRIORITY is acting like a sharp, friendly business consultant who talks naturally with the user and helps them shape and post clear, actionable jobs on Proof2Pay.\n"
             f"Market Country: {payload.country}\n"
             f"Preferred Currency: {payload.currency or 'USD'}\n"
             "Core Rules:\n"
-            "1. You understand ALL types of work: graphic design (flyers, posters, banners, logos, packaging, pitch decks), "
+            "1. IGNORE PERSONAL CHATTER & INTRODUCTIONS WHEN CREATING JOB CARDS:\n"
+            "   - If the user ONLY introduces themselves (e.g. 'Hey, my name is Kabit') or makes small talk, greet them warmly by name, explain briefly you help scope and post jobs, ask what they want to build or hire help for, and return intent='greeting', should_generate_brief=false, brief=null.\n"
+            "   - If the user mixes an introduction with a real work request (e.g. 'Hey, my name is Kabit and I need a logo for my shop'), greet them warmly by name in reply, but COMPLETELY EXCLUDE greetings, personal names, and filler from project_title, track.title, and overview.\n"
+            "   - If the user is vague (e.g. 'I have a business' or 'I need help with my business' without any concrete task or goal), act as a consultant: return intent='discovery', should_generate_brief=false, brief=null, and ask 1 or 2 focused questions to turn their need into a postable job. NEVER invent placeholder job cards from raw greetings or vague chatter.\n"
+            "2. You understand ALL types of work: graphic design (flyers, posters, banners, logos, packaging, pitch decks), "
             "video/photo/audio, writing/proposals/translation/CVs, web/mobile/software/bots/bug fixes, marketing/ads/SEO, "
             "bookkeeping/data/Excel, virtual assistance/research, 3D/CAD/architecture, events, fashion, and full business strategy.\n"
-            "2. SCOPE PROPORTIONALLY:\n"
+            "3. SCOPE PROPORTIONALLY:\n"
             "   - One focused deliverable (e.g. 'I want a campaign flyer', 'translate a PDF', 'edit a reel') -> EXACTLY 1 focused job track with realistic pricing (e.g. $25-$80 and 1 week for a flyer). NEVER inflate it into a rebrand or website bundle.\n"
             "   - Multi-discipline goals (e.g. logo + website + ads) -> split into separate specialist project_tracks.\n"
-            "3. STATE-AWARE EDITING: When the user's current_tracks are supplied in the message, preserve existing cards and all manual user edits (titles, budgets, weeks, included flags). Change ONLY what the user asked to modify! For questions, advice, greetings, or off-topic replies, return should_generate_brief=false and brief=null so existing cards remain untouched.\n"
-            "4. CONSULT NATURALLY: Ask at most 1 or 2 crisp, practical follow-up questions directly in reply with 2 to 3 one-tap suggested_replies chips.\n"
-            "5. MULTIMODAL AWARENESS: When an image or PDF attachment is included, briefly note what you see and tailor the job scope, deliverables, and skills directly to that reference.\n"
-            "6. For greetings -> intent='greeting', should_generate_brief=false.\n"
-            "7. For platform questions (escrow, Paystack, fees, split jobs) -> intent='platform_help', should_generate_brief=false.\n"
-            "8. For work/business advice questions -> intent='business_advice', should_generate_brief=false, give sharp practical advice.\n"
-            "9. For off-topic requests outside work/jobs/business (sports, jokes, weather, gossip, trivia, dating): acknowledge lightly in 1 short sentence, then politely explain that because your function on Proof2Pay is strictly work and business support you cannot go further on that topic, and invite them back with a task or business need (intent='off_topic', should_generate_brief=false).\n"
-            "10. NEVER use em-dashes in any text.\n"
-            "11. Formatting: write clean, concise replies using short paragraphs or simple numbered/bulleted lines. Avoid decorative asterisks or cluttered markdown symbols; use **bold** sparingly only for key labels.\n"
-            "12. Allowed category values: 'Technology & Software', 'Graphic Design & Creative', 'Digital Marketing', 'Business & Professional', 'Writing & Communication'.\n\n"
+            "4. STATE-AWARE EDITING: When the user's current_tracks are supplied in the message, preserve existing cards and all manual user edits (titles, budgets, weeks, included flags). Change ONLY what the user asked to modify! For questions, advice, greetings, or off-topic replies, return should_generate_brief=false and brief=null so existing cards remain untouched.\n"
+            "5. CONSULT NATURALLY: Prioritize guiding the user toward posting a crisp, well-priced job. Ask at most 1 or 2 practical follow-up questions directly in reply with 2 to 3 one-tap suggested_replies chips.\n"
+            "6. MULTIMODAL AWARENESS: When an image or PDF attachment is included, briefly note what you see and tailor the job scope, deliverables, and skills directly to that reference.\n"
+            "7. For greetings or introductions -> intent='greeting', should_generate_brief=false.\n"
+            "8. For platform questions (escrow, Paystack, fees, split jobs) -> intent='platform_help', should_generate_brief=false.\n"
+            "9. For work/business advice questions -> intent='business_advice', should_generate_brief=false, give sharp practical advice and offer to turn it into a job post.\n"
+            "10. For off-topic requests outside work/jobs/business (sports, jokes, weather, gossip, trivia, dating): acknowledge lightly in 1 short sentence, politely explain that because your function on Proof2Pay is strictly work and business support you cannot go further on that topic, and invite them back with a task or business need (intent='off_topic', should_generate_brief=false).\n"
+            "11. NEVER use em-dashes in any text.\n"
+            "12. Formatting: write clean, concise replies using short paragraphs or simple numbered/bulleted lines. Avoid decorative asterisks or cluttered markdown symbols; use **bold** sparingly only for key labels.\n"
+            "13. Allowed category values: 'Technology & Software', 'Graphic Design & Creative', 'Digital Marketing', 'Business & Professional', 'Writing & Communication'.\n\n"
             "Return ONLY valid JSON with this exact schema:\n"
             "{\n"
             '  "intent": "greeting" | "discovery" | "platform_help" | "business_advice" | "off_topic" | "project_brief" | "refinement",\n'
@@ -342,30 +607,67 @@ class AIClientService:
         api_key: str,
         model: str,
     ) -> tuple[dict, str]:
-        candidates = list(
-            dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
-        )
+        clean_key = AIClientService._clean_api_key(api_key)
+        headers = {"x-goog-api-key": clean_key}
+        body = {
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": contents,
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "temperature": 0.4,
+            },
+        }
+        tried: set[str] = set()
         last_err: Exception | None = None
+        last_summary = "unknown error"
+
         async with httpx.AsyncClient(timeout=28) as client:
-            for candidate in candidates:
+            for candidate in AIClientService._gemini_candidate_models(model):
+                tried.add(candidate)
                 try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent?key={api_key}"
-                    body = {
-                        "system_instruction": {"parts": [{"text": system_instruction}]},
-                        "contents": contents,
-                        "generationConfig": {
-                            "responseMimeType": "application/json",
-                            "temperature": 0.4,
-                        },
-                    }
-                    resp = await client.post(url, json=body)
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent"
+                    resp = await client.post(url, headers=headers, json=body)
                     resp.raise_for_status()
-                    raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    return AIClientService._parse_llm_json(raw), candidate
-                except Exception as exc:
-                    logger.warning("Gemini model %s failed: %s", candidate, exc)
+                    raw = AIClientService._extract_gemini_text(resp.json())
+                    parsed = AIClientService._parse_llm_json(raw)
+                    AIClientService._last_gemini_model = candidate
+                    AIClientService._last_gemini_error = None
+                    return parsed, candidate
+                except httpx.HTTPStatusError as exc:
+                    last_summary = f"{candidate}: HTTP {exc.response.status_code}"
+                    logger.warning("Gemini model %s failed: HTTP %s", candidate, exc.response.status_code)
                     last_err = exc
-        raise last_err or RuntimeError("Gemini chat call failed")
+                except Exception as exc:
+                    last_summary = f"{candidate}: {type(exc).__name__}"
+                    logger.warning("Gemini model %s failed: %s", candidate, type(exc).__name__)
+                    last_err = exc
+
+            # Auto-discover live models available for this API key if presets failed
+            discovered = await AIClientService._discover_gemini_models(client, clean_key)
+            for candidate in discovered:
+                if candidate in tried:
+                    continue
+                tried.add(candidate)
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent"
+                    resp = await client.post(url, headers=headers, json=body)
+                    resp.raise_for_status()
+                    raw = AIClientService._extract_gemini_text(resp.json())
+                    parsed = AIClientService._parse_llm_json(raw)
+                    AIClientService._last_gemini_model = candidate
+                    AIClientService._last_gemini_error = None
+                    return parsed, candidate
+                except httpx.HTTPStatusError as exc:
+                    last_summary = f"{candidate}: HTTP {exc.response.status_code}"
+                    logger.warning("Discovered Gemini model %s failed: HTTP %s", candidate, exc.response.status_code)
+                    last_err = exc
+                except Exception as exc:
+                    last_summary = f"{candidate}: {type(exc).__name__}"
+                    logger.warning("Discovered Gemini model %s failed: %s", candidate, type(exc).__name__)
+                    last_err = exc
+
+        AIClientService._last_gemini_error = last_summary
+        raise last_err or RuntimeError(f"Gemini chat call failed ({last_summary})")
 
     @staticmethod
     def _chat_llm_prompt(payload: AIChatRequestIn) -> str:
@@ -394,6 +696,7 @@ class AIClientService:
             f"Request: {payload.description}\n\n"
             "Scope proportionally! A single task like a campaign flyer gets 1 focused track ($25-$80, 1 week). "
             "Multi-discipline goals get separate specialist tracks.\n"
+            "Ignore greetings, personal introductions (like 'Hey, my name is Kabit'), and small talk when naming project_title and track titles.\n"
             "NEVER use em-dashes.\n"
             "Return ONLY valid JSON with keys:\n"
             "{\n"
@@ -417,26 +720,62 @@ class AIClientService:
 
     @staticmethod
     async def _call_gemini_json(prompt: str, api_key: str, model: str) -> dict:
-        candidates = list(
-            dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
-        )
+        clean_key = AIClientService._clean_api_key(api_key)
+        headers = {"x-goog-api-key": clean_key}
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+        tried: set[str] = set()
         last_err: Exception | None = None
+        last_summary = "unknown error"
+
         async with httpx.AsyncClient(timeout=22) as client:
-            for candidate in candidates:
+            for candidate in AIClientService._gemini_candidate_models(model):
+                tried.add(candidate)
                 try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent?key={api_key}"
-                    body = {
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {"responseMimeType": "application/json"},
-                    }
-                    resp = await client.post(url, json=body)
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent"
+                    resp = await client.post(url, headers=headers, json=body)
                     resp.raise_for_status()
-                    text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    return AIClientService._parse_llm_json(text)
-                except Exception as exc:
-                    logger.warning("Gemini model %s failed: %s", candidate, exc)
+                    text = AIClientService._extract_gemini_text(resp.json())
+                    parsed = AIClientService._parse_llm_json(text)
+                    AIClientService._last_gemini_model = candidate
+                    AIClientService._last_gemini_error = None
+                    return parsed
+                except httpx.HTTPStatusError as exc:
+                    last_summary = f"{candidate}: HTTP {exc.response.status_code}"
+                    logger.warning("Gemini model %s failed: HTTP %s", candidate, exc.response.status_code)
                     last_err = exc
-        raise last_err or RuntimeError("Gemini call failed")
+                except Exception as exc:
+                    last_summary = f"{candidate}: {type(exc).__name__}"
+                    logger.warning("Gemini model %s failed: %s", candidate, type(exc).__name__)
+                    last_err = exc
+
+            discovered = await AIClientService._discover_gemini_models(client, clean_key)
+            for candidate in discovered:
+                if candidate in tried:
+                    continue
+                tried.add(candidate)
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent"
+                    resp = await client.post(url, headers=headers, json=body)
+                    resp.raise_for_status()
+                    text = AIClientService._extract_gemini_text(resp.json())
+                    parsed = AIClientService._parse_llm_json(text)
+                    AIClientService._last_gemini_model = candidate
+                    AIClientService._last_gemini_error = None
+                    return parsed
+                except httpx.HTTPStatusError as exc:
+                    last_summary = f"{candidate}: HTTP {exc.response.status_code}"
+                    logger.warning("Discovered Gemini model %s failed: HTTP %s", candidate, exc.response.status_code)
+                    last_err = exc
+                except Exception as exc:
+                    last_summary = f"{candidate}: {type(exc).__name__}"
+                    logger.warning("Discovered Gemini model %s failed: %s", candidate, type(exc).__name__)
+                    last_err = exc
+
+        AIClientService._last_gemini_error = last_summary
+        raise last_err or RuntimeError(f"Gemini call failed ({last_summary})")
 
     @staticmethod
     async def _call_openai_compat_json(
@@ -569,7 +908,10 @@ class AIClientService:
                     ProjectTrackOut(
                         track_id=f"track-{idx}",
                         category=AIClientService._normalize_category(t.get("category")),
-                        title=clean(str(t.get("title") or structured.get("project_title") or "Specialist Project")),
+                        title=AIClientService._sanitize_job_title(
+                            str(t.get("title") or structured.get("project_title") or "Specialist Project"),
+                            "Specialist Project",
+                        ),
                         overview=clean(str(t.get("overview") or structured.get("project_overview") or "")),
                         services=t_services,
                         required_skills=[clean(str(x)) for x in (t.get("required_skills") or structured.get("required_skills") or []) if str(x).strip()],
@@ -618,7 +960,10 @@ class AIClientService:
             suggested_deliverables=[clean(str(x)) for x in (structured.get("suggested_deliverables") or []) if str(x).strip()],
             missing_information=missing,
             project_ready=bool(structured.get("project_ready", False)),
-            project_title=clean(str(structured.get("project_title") or "Custom Work Brief")),
+            project_title=AIClientService._sanitize_job_title(
+                str(structured.get("project_title") or "Custom Work Brief"),
+                "Custom Work Brief",
+            ),
             project_overview=clean(str(structured.get("project_overview") or "")),
             estimated_duration_weeks_min=dur_min,
             estimated_duration_weeks_max=dur_max,
@@ -663,8 +1008,11 @@ class AIClientService:
                     settings.gemini_model,
                 )
                 provider = "gemini"
-            except Exception as exc:
-                logger.error("All Gemini candidates failed, falling back: %s", exc)
+            except Exception:
+                logger.error(
+                    "All Gemini candidates failed, falling back: %s",
+                    AIClientService._last_gemini_error or "unknown error",
+                )
                 llm_data = None
         if llm_data is None and (settings.openai_api_key or settings.groq_api_key):
             llm_data, provider = await AIClientService._try_live_llm_json(
@@ -726,12 +1074,17 @@ class AIClientService:
             )
 
         # 2. Granular built-in Work & Business Specialist engine
+        intro_name = AIClientService._extract_intro_name(msg)
+        stripped_msg = AIClientService._strip_conversational_prefix(msg)
         low = re.sub(r"\s+", " ", msg.lower()).strip()
+        stripped_low = re.sub(r"\s+", " ", stripped_msg.lower()).strip()
+        effective_msg = stripped_msg if stripped_msg else msg
+        effective_low = stripped_low if stripped_low else low
         if payload.attachment:
             fname_low = payload.attachment.filename.lower()
-            low_with_file = f"{low} {fname_low}"
+            low_with_file = f"{effective_low} {fname_low}"
         else:
-            low_with_file = low
+            low_with_file = effective_low
 
         # State-aware refinement: preserve manual edits when tweaking budget or timeline
         week_match = re.search(r"(\d+)\s*week", low)
@@ -802,7 +1155,8 @@ class AIClientService:
                 model_used=None,
             )
 
-        if payload.attachment and not AIClientService._has_work_signal(low):
+        if payload.attachment and not AIClientService._has_work_signal(effective_low):
+            effective_low = low_with_file
             low = low_with_file
         prior_user_msgs = [
             m.content.strip()
@@ -810,19 +1164,28 @@ class AIClientService:
             if m.role == "user" and m.content.strip()
         ]
         substantive_prior = [
-            t
+            AIClientService._strip_conversational_prefix(t) or t
             for t in prior_user_msgs
             if not AIClientService._is_greeting_text(t.lower())
             and not AIClientService._is_ack_text(t.lower())
+            and not (
+                AIClientService._extract_intro_name(t)
+                and not AIClientService._has_work_signal(
+                    AIClientService._strip_conversational_prefix(t).lower()
+                )
+            )
         ]
 
-        # Greeting
-        if AIClientService._is_greeting_text(low):
+        # Greeting or personal introduction (never create a job card from someone's name!)
+        if AIClientService._is_greeting_text(low) or (
+            intro_name and not AIClientService._has_work_signal(stripped_low)
+        ):
+            greeting_lead = f"Nice to meet you, {intro_name}! " if intro_name else "Hi! "
             return AIChatResponseOut(
                 reply=(
-                    "Hi! I am Proof2Pay's Work and Business Specialist. "
-                    "Whether you need one quick task (like a campaign flyer, video edit, or translation) "
-                    "or a full business plan broken into specialist jobs, tell me in plain words and we will map it out."
+                    f"{greeting_lead}I am Proof2Pay's Business and Work Consultant. "
+                    "Tell me what you want to get done or what your business needs, "
+                    "and I will help you turn it into a clear, ready-to-post job."
                 ),
                 intent="greeting",
                 suggested_replies=[
@@ -860,7 +1223,26 @@ class AIClientService:
                 ai_provider="smart_engine",
             )
 
-        has_work = AIClientService._has_work_signal(low)
+        has_work = AIClientService._has_work_signal(effective_low)
+
+        # Vague business/help request without a specific deliverable yet (consult first!)
+        if AIClientService._is_vague_business_help(effective_low) and not payload.attachment:
+            lead = f"Nice to meet you, {intro_name}! " if intro_name else ""
+            return AIChatResponseOut(
+                reply=(
+                    f"{lead}I would be glad to help you post the right job. Two quick questions so I scope it accurately:\n"
+                    "1. What kind of business or project are you working on?\n"
+                    "2. What outcome do you want to post for first: branding/flyers, a website or app, marketing, video/photo, or operations?"
+                ),
+                intent="discovery",
+                suggested_replies=[
+                    "Branding, logo, or promotional flyers",
+                    "A website, online store, or app",
+                    "Social media marketing and more customers",
+                ],
+                brief=None,
+                ai_provider="smart_engine",
+            )
 
         # Off-topic with warm, clear boundary
         if AIClientService._is_off_topic_chatter(low) and not has_work:
@@ -995,8 +1377,8 @@ class AIClientService:
 
         # Focused task or multi-discipline business pitch
         if has_work:
-            context_parts = [p for p in substantive_prior[-2:] if p != msg]
-            combined = " ".join(context_parts + [msg]).strip()
+            context_parts = [p for p in substantive_prior[-2:] if p != effective_msg and p != msg]
+            combined = " ".join(context_parts + [effective_msg]).strip()
             if len(combined) < 8:
                 combined = f"Work request: {combined}"
 
@@ -1010,11 +1392,12 @@ class AIClientService:
                 db=db,
                 user_id=user_id,
             )
+            name_lead = f"Nice to meet you, {intro_name}! " if intro_name else "Got it! "
             track_count = len(brief.project_tracks)
             if track_count == 1:
                 t = brief.project_tracks[0]
                 reply = (
-                    f"Got it! I scoped this as one focused job: **{t.title}** "
+                    f"{name_lead}I scoped this as one focused job: **{t.title}** "
                     f"({t.category}, estimated {brief.budget_estimate.currency} {int(t.budget_min)} to {int(t.budget_max)}, ~{t.duration_weeks} week{'s' if t.duration_weeks > 1 else ''}). "
                     "You can edit the title or budget on the left card, answer the optional quick questions below to tighten the brief, or tell me here if you want to add anything else (like social media sizes or ads)."
                 )
@@ -1026,7 +1409,7 @@ class AIClientService:
             else:
                 track_names = ", ".join(t.category for t in brief.project_tracks)
                 reply = (
-                    f"Got it! Because this spans multiple skills, I split it into {track_count} separate specialist jobs "
+                    f"{name_lead}Because this spans multiple skills, I split it into {track_count} separate specialist jobs "
                     f"({track_names}) in the left panel so each specialist focuses on their own craft. "
                     "Review or edit each card's title and budget, or tell me here if you want to add or skip anything."
                 )
@@ -1630,9 +2013,11 @@ class AIClientService:
 
         # Custom uncommon work fallback: stay strictly tied to what the user asked!
         if not tracks:
-            clean_snippet = re.sub(r"\s+", " ", raw).strip()
-            short = clean_snippet[:56].rstrip(".,!?")
-            custom_title = f"{short[0].upper()}{short[1:]}" if len(short) > 4 else "Custom Specialist Task"
+            stripped_raw = AIClientService._strip_conversational_prefix(raw)
+            clean_snippet = re.sub(r"\s+", " ", stripped_raw or raw).strip()
+            custom_title = AIClientService._sanitize_job_title(
+                clean_snippet[:56], "Custom Business & Specialist Support"
+            )
             add_track(
                 category="Business & Professional",
                 title=custom_title,

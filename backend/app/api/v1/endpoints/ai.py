@@ -39,6 +39,8 @@ def ai_health():
         "active_provider": active,
         "gemini_configured": bool(settings.gemini_api_key),
         "gemini_model": settings.gemini_model,
+        "gemini_last_working_model": AIClientService._last_gemini_model,
+        "gemini_last_error": AIClientService._last_gemini_error,
         "openai_configured": bool(settings.openai_api_key),
         "groq_configured": bool(settings.groq_api_key),
     }
