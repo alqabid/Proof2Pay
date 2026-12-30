@@ -1,13 +1,12 @@
 import {
   Briefcase,
-  FileText,
   FolderKanban,
   LayoutDashboard,
   LogIn,
   Menu,
   MessageSquare,
+  Plus,
   Search,
-  Sparkles,
   UserCheck,
   Users,
 } from 'lucide-react'
@@ -49,7 +48,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
     tabs = [
       { to: '/client/dashboard', label: 'Home', icon: LayoutDashboard, end: true },
       { to: '/client/projects', label: 'My Jobs', icon: FolderKanban },
-      { to: '/client/ai-assistant', label: 'Post AI', icon: FileText, primary: true },
+      { to: '/client/ai-assistant', label: 'Post AI', icon: Plus, primary: true },
       { to: '/client/messages', label: 'Chat', icon: MessageSquare },
     ]
     if (onOpenMenu) {
@@ -73,7 +72,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
     tabs = [
       { to: '/opportunities', label: 'Jobs', icon: Search },
       { to: '/hiring', label: 'Vacancies', icon: Briefcase },
-      { to: '/post-project', label: 'Post AI', icon: Sparkles, primary: true },
+      { to: '/post-project', label: 'Post AI', icon: Plus, primary: true },
       { to: '/talent', label: 'Talent', icon: Users },
       { to: '/login', label: 'Sign in', icon: LogIn },
     ]

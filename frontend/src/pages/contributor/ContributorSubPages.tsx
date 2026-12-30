@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, CheckCircle2, Eye, FileText, Globe, Image as ImageIcon, ImagePlus, Loader2, Plus, RotateCcw, Trash2, Upload, Wand2 } from 'lucide-react'
+import { Camera, CheckCircle2, Eye, FileText, Globe, Image as ImageIcon, ImagePlus, Loader2, Plus, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { KycVerificationCard } from '@/components/common/KycVerificationCard'
 import { MessagesInbox } from '@/components/messages/MessagesInbox'
@@ -992,7 +992,7 @@ export function ContributorSettingsPage() {
                     }
                   }}
                 >
-                  {structuringWork ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5 text-lime" />}
+                  {structuringWork ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5 text-lime" />}
                   Structure with AI
                 </Button>
 
